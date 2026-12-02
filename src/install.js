@@ -10,7 +10,10 @@
 // geschrieben. Wo die IDE Interpolation kann, verweisen wir auf die Umgebung
 // (`${env:KNOWMIND_TOKEN}` / `${input:…}` / `${KNOWMIND_TOKEN}`); wo nicht, steht
 // ein Platzhalter mit Warnung. Nur mit ausdrücklichem `--token <wert>` wird ein
-// literaler Wert geschrieben (dann mit Klartext-Warnung).
+// literaler Wert geschrieben — der Weg, den knowmind.de selbst vorgibt und mit
+// dem jede MCP-Konfiguration arbeitet. Seit 0.4.11 ohne Alarmton: Liegt die
+// Datei im Benutzerprofil, kommt kein Hinweis; liegt sie im Projekt (--project),
+// sagt ein Satz, dass sie in .gitignore gehört und wo man den Token widerruft.
 //
 // Erneuter Aufruf (seit 0.4.4): install ersetzt nur den eigenen Eintrag und
 // lässt jedes andere Byte der Datei stehen (src/konfig-text.js). Ein Token, das
@@ -301,8 +304,13 @@ export const _internals = { IDES, serverEntry, mergeInto, mergeToml, startBefehl
 
 // ── Hauptbefehl ─────────────────────────────────────────────────────────────
 // `cwd` und `umgebung` nur für Prüffälle.
+//
+// Rückgabe: was eingetragen wurde, damit bin/knowmind.js den nächsten Schritt
+// nennen kann. dateien: geschriebene oder bereits aktuelle Einträge; anleitungen:
+// Clients, für die nur ein Befehl oder Abschnitt zum Einfügen ausgegeben wurde.
 export function runInstall(opts) {
   const { ideKey, project, dryRun, printOnly, apiUrl, literalToken } = opts;
+  const bericht = { dateien: [], anleitungen: [] };
 
   if (!ideKey || ideKey === "list") {
     console.log("knowmind install <ide> [--project] [--print] [--token <wert>] [--api <url>]\n");
@@ -310,17 +318,13 @@ export function runInstall(opts) {
     for (const [key, ide] of Object.entries(IDES)) console.log(`  ${key.padEnd(16)} ${ide.label}`);
     console.log("  all              alle dateibasierten IDEs auf einmal");
     console.log("\nStandard: globale Config, Token als Referenz (kein Klartext). --project schreibt projektlokal.");
-    return;
+    return bericht;
   }
 
   const targets = ideKey === "all" ? Object.keys(IDES) : [ideKey];
   if (ideKey !== "all" && !IDES[ideKey]) {
     throw new Error(`Unbekannte IDE: ${ideKey}. \`knowmind install list\` zeigt alle.`);
   }
-  if (literalToken) {
-    console.warn("WARNUNG: --token schreibt das Token im KLARTEXT in die Config-Datei(en).\n");
-  }
-
   const cwd = opts.cwd || process.cwd();
   const entryOpts = { apiUrl: apiUrl || DEFAULT_API, apiGegeben: Boolean(apiUrl), literalToken, umgebung: opts.umgebung };
   let starterBereit = false;
@@ -338,6 +342,7 @@ export function runInstall(opts) {
     if (printOnly || (key === "jetbrains") || (key === "claude-code" && !project)) {
       if (key === "claude-code" && !project) {
         printClaudeCodeCommand(entryOpts);
+        bericht.anleitungen.push(ide.label);
         continue;
       }
       if (!printOnly && ide.family !== "toml") starterSicherstellen();
@@ -348,6 +353,7 @@ export function runInstall(opts) {
         console.log(`# \`knowmind install ${key}\` ohne --print legt sie ab.`);
       }
       console.log("");
+      bericht.anleitungen.push(ide.label);
       continue;
     }
 
@@ -357,6 +363,7 @@ export function runInstall(opts) {
       if (!tomlPath) {
         console.log(`# ${ide.label}: kein ${project ? "Projekt" : "globaler"}-Dateipfad — Snippet:`);
         console.log(tomlBlock(entryOpts));
+        bericht.anleitungen.push(ide.label);
         continue;
       }
       const alterText = existsSync(tomlPath) ? readFileSync(tomlPath, "utf-8") : null;
@@ -374,8 +381,9 @@ export function runInstall(opts) {
       }
       const ergebnis = schreibenMitSicherung(tomlPath, alterText, neuerText);
       console.log(meldung(ide, tomlPath, ergebnis));
+      bericht.dateien.push({ label: ide.label, path: tomlPath, projekt: Boolean(project) });
       if (!literalToken && ergebnis.ergebnis === "neu") {
-        console.log(`    → Platzhalter gesetzt: KNOWMIND_TOKEN in ${tomlPath} durch dein Token ersetzen.`);
+        console.log(`    → Platzhalter gesetzt: KNOWMIND_TOKEN in ${tomlPath} durch Ihren Token ersetzen oder install mit --token aufrufen.`);
       }
       continue;
     }
@@ -387,6 +395,7 @@ export function runInstall(opts) {
       console.log(`# ${ide.label}: kein ${project ? "Projekt" : "globaler"}-Dateipfad bekannt — Snippet:`);
       console.log(JSON.stringify(snippet(ide, entryOpts), null, 2));
       console.log("");
+      bericht.anleitungen.push(ide.label);
       continue;
     }
 
@@ -409,27 +418,28 @@ export function runInstall(opts) {
     starterSicherstellen();
     const ergebnis = schreibenMitSicherung(path, alterText, neuerText);
     console.log(meldung(ide, path, ergebnis));
-    if (ergebnis.ergebnis === "unverändert") continue;
-    if (literalToken) {
-      console.log(`    → ${ide.label} neu starten — fertig.`);
-    } else if (ide.secret === "env") {
-      console.log(`    → setze KNOWMIND_TOKEN in deiner Umgebung (oder nutze --token).`);
+    bericht.dateien.push({ label: ide.label, path, projekt: Boolean(project) });
+    if (ergebnis.ergebnis === "unverändert" || literalToken) continue;
+    if (ide.secret === "env") {
+      console.log(`    → Setzen Sie KNOWMIND_TOKEN in Ihrer Umgebung oder rufen Sie install mit --token auf.`);
     } else if (ide.secret === "literal-only" && ergebnis.ergebnis === "neu") {
-      console.log(`    → Platzhalter gesetzt: KNOWMIND_TOKEN in ${path} durch dein Token ersetzen.`);
+      console.log(`    → Platzhalter gesetzt: KNOWMIND_TOKEN in ${path} durch Ihren Token ersetzen oder install mit --token aufrufen.`);
     } else if (ide.secret === "shell") {
       console.log(`    → ${path} nutzt \${KNOWMIND_TOKEN} aus der Umgebung (git-sicher).`);
     }
   }
 
-  // Wer ohne --token installiert, braucht noch einen Token aus einem (kostenlosen)
-  // Konto — genau hier scheitern Erstnutzer. Daher der klare Weg zum Abschluss.
-  if (!literalToken && !dryRun && !printOnly) {
+  // Token im Klartext in einer Datei im Projektordner: Die landet sonst leicht
+  // im Repository. Im Benutzerprofil ist das der übliche Ort, dort kein Hinweis.
+  // Den Weg zu einem Token (ohne --token) nennt bin/knowmind.js (installAbschluss),
+  // nur wenn wirklich keiner da ist.
+  const imProjekt = literalToken && !dryRun && !printOnly ? bericht.dateien.filter((d) => d.projekt) : [];
+  if (imProjekt.length) {
     const base = apiUrl || DEFAULT_API;
     console.log(
-      "\nNoch kein Token? knowmind ist im kostenlosen Tarif voll nutzbar (bis 2.500 Erinnerungen):\n" +
-        `  1. Konto anlegen:  ${base}/signin?mode=register\n` +
-        `  2. Token erzeugen: ${base}/dashboard/tokens\n` +
-        "  3. knowmind login --token kmt_...   (oder KNOWMIND_TOKEN setzen)\n",
+      `\nHinweis: ${imProjekt.map((d) => d.path).join(", ")} enthält Ihren Token; nehmen Sie die Datei in .gitignore auf. ` +
+        `Widerrufen können Sie den Token jederzeit unter ${base}/dashboard/tokens.`,
     );
   }
+  return bericht;
 }

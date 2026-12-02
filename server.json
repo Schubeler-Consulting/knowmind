@@ -27,7 +27,7 @@
       "environmentVariables": [
         {
           "name": "KNOWMIND_TOKEN",
-          "description": "Bearer API token from the knowmind.de Dashboard -> API-Tokens (https://knowmind.de/dashboard/api-tokens)",
+          "description": "Bearer API token from the knowmind.de Dashboard -> API-Tokens (https://knowmind.de/dashboard/tokens)",
           "isRequired": true,
           "isSecret": true
         },
@@ -36,6 +36,20 @@
           "description": "Knowmind API base URL",
           "isRequired": false,
           "default": "https://knowmind.de"
+        }
+      ]
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://knowmind.de/api/mcp/v1",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "Optional: \"Bearer <API token>\" from https://knowmind.de/dashboard/tokens. Without it, clients that support OAuth sign in through the browser.",
+          "isRequired": false,
+          "isSecret": true
         }
       ]
     }

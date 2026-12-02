@@ -21,21 +21,24 @@
 
 ## Release-Schritte (neue Version X.Y.Z)
 
-**Der EINZIGE manuelle Schritt mit menschlichem Eingriff ist der npm-Publish (2FA).** Alles Nachgelagerte
-(server.json, offizielle Registry, Aggregatoren) hält der Automatismus selbst auf Stand — siehe unten.
+Veröffentlicht wird über Trusted Publishing (`.github/workflows/publish-npm.yml`), ohne npm-Token und
+ohne Einmalkennwort. Alles Nachgelagerte (server.json, offizielle Registry, Aggregatoren) hält der
+Automatismus selbst auf Stand — siehe unten.
 
-1. **Code-Quelle:** `Programmieren/knowmind-cli/` (npm-Source). Repo-Spiegel: `Programmieren/knowmind/`.
-2. `package.json`: `version` → X.Y.Z (mcpName unverändert lassen). CHANGELOG-Eintrag schreiben.
-3. **npm publish:** `npm publish --access public` (Login `schuebeler_consulting`; bei 2FA `--otp=<code>`).
-   Das ist der einzige Schritt, der 2FA braucht.
-4. Fertig. Der Rest passiert automatisch (spätestens beim nächsten täglichen Wächter-Lauf, sofort per
-   `gh workflow run distribution-consistency.yml`):
+1. Zweig, `package.json`: `version` → X.Y.Z (mcpName unverändert lassen), CHANGELOG-Eintrag, PR, CI grün,
+   zusammenführen.
+2. **Release anlegen:** `gh release create vX.Y.Z --target <Commit auf master> --title X.Y.Z --notes …`
+   (Versionshinweise ohne Fehlerdetails). Das Release löst `publish-npm.yml` aus (Tag = package.json,
+   Prüffälle, Werkzeugabgleich, `npm publish --provenance`), das Tag `publish-mcp-registry.yml`.
+3. Nach der Veröffentlichung auf npm: `gh workflow run distribution-consistency.yml`. Der Lauf zieht
+   server.json und glama.json auf npm-latest, committet sie und veröffentlicht in der MCP-Registry
+   (sonst spätestens beim täglichen Lauf):
    - `scripts/sync-server-json.mjs` setzt `server.json` auf npm-latest (kein Handpflegen mehr).
    - der OIDC-Workflow publiziert in die offizielle MCP-Registry.
    - `scripts/check-distribution.mjs` verifiziert alle Kanäle; bei Drift wird der Lauf rot (GitHub mailt).
-5. **Hermes-Pin** angleichen (noch manuell): `knowmind-hermes/hermes-catalog/knowmind/manifest.yaml`
+4. **Hermes-Pin** angleichen (noch manuell): `knowmind-hermes/hermes-catalog/knowmind/manifest.yaml`
    → `knowmind@X.Y.Z` (args + version).
-6. Verifizieren (macht auch der Wächter): `npm view knowmind version` = X.Y.Z ·
+5. Verifizieren (macht auch der Wächter): `npm view knowmind version` = X.Y.Z ·
    `npx -y knowmind@X.Y.Z mcp` → `serverInfo.version` = X.Y.Z ·
    `curl "https://registry.modelcontextprotocol.io/v0/servers?search=knowmind"` → X.Y.Z, status active, isLatest.
 

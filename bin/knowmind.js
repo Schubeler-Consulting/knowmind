@@ -19,7 +19,7 @@ import {
   uploadDocument,
   stats,
   health,
-  HERKUNFT_CLI,
+  verbindungPruefen,
 } from "../src/client.js";
 import { loadConfig, saveConfig, configPath, VERSION } from "../src/config.js";
 import { runStdioServer } from "../src/mcp-stdio.js";
@@ -83,6 +83,7 @@ Befehle:
                        bei Aktivität, rot bei Ausfall) — für die Statusline
                        eines KI-Werkzeugs, z. B. Claude Code.
   knowmind mcp         Stdio-MCP-Server für lokale AI-Clients
+  knowmind --version   Fassung ausgeben (auch -v)
   knowmind install <ide> [--project] [--print] [--dry-run] [--token T] [--api URL]
                        knowmind als MCP-Server in eine IDE eintragen
                        (cursor, vscode, windsurf, antigravity, zed, jetbrains, gemini,
@@ -100,13 +101,13 @@ ENV-Override:
  * Erstnutzer. API/CLI sind im kostenlosen Tarif enthalten (bis 2.500 Memories).
  * apiUrl wird dynamisch bezogen (--api / KNOWMIND_API_URL / Default), nie geraten.
  */
-function printRegisterHint(api) {
+function printRegisterHint(api, { kopf = "\nknowmind braucht ein kostenloses Konto + einen API-Token:", schritt3 } = {}) {
   const base = api || process.env.KNOWMIND_API_URL || "https://knowmind.de";
   console.log(
-    "\nknowmind braucht ein kostenloses Konto + einen API-Token:\n" +
+    `${kopf}\n` +
       `  1. Konto anlegen:  ${base}/signin?mode=register\n` +
       `  2. Token erzeugen: ${base}/dashboard/tokens  (Dashboard -> API-Tokens -> Token erstellen)\n` +
-      "  3. Einloggen:      knowmind login --token kmt_...\n\n" +
+      (schritt3 ?? "  3. Einloggen:      knowmind login --token kmt_...") + "\n\n" +
       "API und CLI sind im kostenlosen Tarif enthalten (bis 2.500 Erinnerungen).\n",
   );
 }
@@ -116,20 +117,70 @@ function hasToken() {
   return Boolean(process.env.KNOWMIND_TOKEN || loadConfig().token);
 }
 
+const OHNE_TOKEN = "\nLetzter Schritt: knowmind braucht noch Ihren API-Token, sonst bleibt die Verbindung aus.";
+
 /**
- * Geführter Abschluss nach `install`/`init`: Ohne Token bleibt die Eintragung
- * wirkungslos (tote MCP-Konfig) — der häufigste Stolperstein. Bei vorhandenem
- * Token: kurze Bestätigung. Sonst: deutlicher Schluss-Schritt mit Anleitung.
+ * Geführter Abschluss nach `init`: Ohne Token bleiben die Hooks wirkungslos —
+ * der häufigste Stolperstein. Bei vorhandenem Token: kurze Bestätigung.
  */
 function finishOnboardingHint() {
   if (hasToken()) {
     console.log("\n✓ Token gefunden — knowmind ist startklar, sobald der Client neu lädt.");
     return;
   }
-  console.log(
-    "\n⚠ LETZTER SCHRITT: Ohne API-Token ist die Eintragung noch wirkungslos (keine Verbindung).",
-  );
+  console.log(OHNE_TOKEN);
   printRegisterHint(parseFlag("--api", null));
+}
+
+/** „Cursor“, „Cursor und Zed“, „Cursor, Zed und VS Code“. */
+function aufzaehlen(namen) {
+  return namen.length < 2 ? namen.join("") : `${namen.slice(0, -1).join(", ")} und ${namen.at(-1)}`;
+}
+
+/**
+ * Abschluss nach `install` (seit 0.4.11). Der Hinweis auf den fehlenden Token
+ * kommt nur, wenn wirklich keiner da ist: weder --token noch KNOWMIND_TOKEN noch
+ * eine gespeicherte Anmeldung. Bis 0.4.10 kam er auch nach `--token` und las sich
+ * wie ein Fehlschlag. Mit Token prüft install die Verbindung einmal mit einem
+ * leichten Aufruf und nennt den nächsten Schritt in einem Satz.
+ */
+async function installAbschluss(bericht, flagToken, api, ideKey) {
+  const token = flagToken || loadConfig().token;
+  if (!token) {
+    // Schritt 3 ist install mit --token: `login` allein ersetzt keinen Platzhalter
+    // in der Datei, die install gerade geschrieben hat.
+    printRegisterHint(api, { kopf: OHNE_TOKEN, schritt3: `  3. Eintragen:      knowmind install ${ideKey} --token kmt_...` });
+    return;
+  }
+  const apiUrl = api || "https://knowmind.de";
+  const host = apiUrl.replace(/^https?:\/\//, "").replace(/\/+$/, "");
+  const ergebnis = await verbindungPruefen({ apiUrl, token });
+  if (ergebnis.ok) {
+    const programme = [...new Set(bericht.dateien.map((d) => d.label))];
+    const anleitungen = [...new Set(bericht.anleitungen)];
+    let schritt;
+    if (programme.length) {
+      schritt = `Starten Sie ${aufzaehlen(programme)} neu und stellen Sie dort eine Frage; knowmind steht dann als Werkzeug bereit.`;
+      if (anleitungen.length) schritt += ` Für ${aufzaehlen(anleitungen)} gilt die Anleitung oben.`;
+    } else if (!anleitungen.length) {
+      schritt = "Der Token ist gültig.";
+    } else {
+      schritt = `Führen Sie die Anleitung oben aus und stellen Sie in ${aufzaehlen(anleitungen)} eine Frage; knowmind steht dann als Werkzeug bereit.`;
+    }
+    console.log(`\n✓ Verbunden mit ${host}. ${schritt}`);
+    return;
+  }
+  if (ergebnis.art === "abgelehnt") {
+    console.log(
+      `\n✗ ${host} hat den Token abgelehnt. Die Eintragung ist gespeichert; erzeugen Sie unter ` +
+        `${apiUrl}/dashboard/tokens einen neuen Token und rufen Sie den Befehl damit erneut auf.`,
+    );
+    process.exitCode = 1;
+    return;
+  }
+  console.log(
+    `\n! ${host} war nicht erreichbar (${ergebnis.meldung}). Die Eintragung ist gespeichert und verbindet, sobald der Dienst antwortet.`,
+  );
 }
 
 async function runLogin() {
@@ -155,27 +206,15 @@ async function runLogin() {
   // beim ersten echten Call — das ist verwirrend.
   const apiUrl = api || process.env.KNOWMIND_API_URL || loadConfig().apiUrl;
   process.stdout.write("Token wird gegen Server verifiziert … ");
-  const r = await fetch(`${apiUrl}/api/mcp/v1`, {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...HERKUNFT_CLI },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: { name: "knowmind_health", arguments: {} },
-    }),
-  }).catch((e) => ({ ok: false, _netError: e.message }));
-  if (r._netError) {
+  const pruefung = await verbindungPruefen({ apiUrl, token });
+  if (!pruefung.ok && pruefung.art === "netz") {
     process.stdout.write("FEHLER\n");
-    throw new Error(`Server nicht erreichbar (${apiUrl}): ${r._netError}`);
+    throw new Error(`Server nicht erreichbar (${apiUrl}): ${pruefung.meldung}`);
   }
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok || data.error) {
+  if (!pruefung.ok) {
     process.stdout.write("ABGELEHNT\n");
-    const code = data.error?.code ?? r.status;
-    const msg = data.error?.message ?? `HTTP ${r.status}`;
     printRegisterHint(api);
-    throw new Error(`Token ungültig: ${code} — ${msg}`);
+    throw new Error(`Token ungültig: ${pruefung.meldung}`);
   }
   process.stdout.write("ok\n");
   const where = saveConfig({ token, ...(api ? { apiUrl: api } : {}) });
@@ -328,17 +367,22 @@ async function runInitCmd() {
 
 async function runInstallCmd() {
   const ideKey = args[1] && !args[1].startsWith("-") ? args[1] : null;
-  runInstall({
+  const literalToken = parseFlag("--token", null);
+  const apiUrl = parseFlag("--api", null);
+  // Vor dem Schreiben: Ein Wert, der kein Token ist (etwa das nächste Flag,
+  // weil der Wert fehlte), landet sonst in jeder Konfiguration.
+  if (literalToken && !literalToken.startsWith("kmt_")) throw new Error("Token muss mit kmt_ beginnen.");
+  const bericht = runInstall({
     ideKey,
     project: args.includes("--project"),
     dryRun: args.includes("--dry-run"),
     printOnly: args.includes("--print"),
-    apiUrl: parseFlag("--api", null),
-    literalToken: parseFlag("--token", null),
+    apiUrl,
+    literalToken,
   });
-  // Nach echter Eintragung (nicht bei list/--print/--dry-run) zum Token führen.
+  // Nach echter Eintragung (nicht bei list/--print/--dry-run) Verbindung und nächsten Schritt nennen.
   if (ideKey && ideKey !== "list" && !args.includes("--print") && !args.includes("--dry-run")) {
-    finishOnboardingHint();
+    await installAbschluss(bericht, literalToken, apiUrl, ideKey);
   }
 }
 
@@ -381,6 +425,12 @@ try {
       break;
     case "init":
       await runInitCmd();
+      break;
+    case "--version":
+    case "-v":
+    case "-V":
+    case "version":
+      console.log(VERSION);
       break;
     case "--help":
     case "-h":

@@ -89,7 +89,12 @@ npx -y knowmind stats
 npx -y knowmind health
 npx -y knowmind status --line   # one-line status for your AI tool's statusline
 npx -y knowmind sync ./openwiki  # pages in Open Knowledge Format keep their review data
+npx -y knowmind --version
 ```
+
+`upload` and `sync` let knowmind.de compute the embeddings. To compute them on your own machine
+instead, install the optional library next to knowmind: `npm install -g knowmind @huggingface/transformers`
+(about 140 MB, plus the model on first use).
 
 ### Knowledge in Open Knowledge Format
 

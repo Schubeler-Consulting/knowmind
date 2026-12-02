@@ -10,12 +10,19 @@
  * (rund 400 MB nach Komprimierung). Danach läuft alles offline.
  *
  * Wird nicht eager geladen — nur wenn der CLI tatsächlich einen
- * embedding-basierten Befehl ausführt (store, upload). recall, health
+ * embedding-basierten Befehl ausführt (upload, sync). recall, health
  * und stats brauchen das Modell nicht.
+ *
+ * Seit 0.4.11 ist die Bibliothek `@huggingface/transformers` eine optionale
+ * Abhängigkeit (peerDependenciesMeta.optional): `npx -y knowmind install` lud
+ * mit ihr 141 MB und entpackte 381 MB, obwohl kein Einrichtungsweg sie braucht.
+ * Fehlt sie, wirft loadPipeline() EinbettungFehlt, und uploadDocument() lässt
+ * den Server rechnen (src/client.js). Wer lokal rechnen will, installiert sie
+ * neben knowmind: EINBETTUNG_NACHINSTALLIEREN.
  */
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { mkdirSync, existsSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { zerlegen } from "./ueberschriftenschnitt.js";
 
 const MODEL_ID = process.env.KNOWMIND_EMBED_MODEL || "Xenova/multilingual-e5-large";
@@ -23,8 +30,31 @@ const TARGET_DIM = 1024;
 const CHUNK_TARGET = 1200; // Zeichen pro Chunk — identisch zum Server-Default
 
 const CACHE_DIR = join(homedir(), ".knowmind", "models");
-if (!existsSync(CACHE_DIR)) {
-  mkdirSync(CACHE_DIR, { recursive: true });
+const BIBLIOTHEK = "@huggingface/transformers";
+
+/** Befehl, der die lokale Einbettung nachrüstet (beide Pakete im selben Ordner). */
+export const EINBETTUNG_NACHINSTALLIEREN = `npm install -g knowmind ${BIBLIOTHEK}`;
+
+/** Die optionale Bibliothek für lokale Einbettung ist nicht installiert. */
+export class EinbettungFehlt extends Error {
+  constructor() {
+    super(`Lokale Einbettung nicht installiert (${BIBLIOTHEK} fehlt). Nachrüsten: ${EINBETTUNG_NACHINSTALLIEREN}`);
+    this.code = "KNOWMIND_EINBETTUNG_FEHLT";
+  }
+}
+
+// Austauschbar nur für Prüffälle (src/client.test.js).
+export const _intern = { laden: () => import(BIBLIOTHEK) };
+
+async function bibliothekLaden() {
+  try {
+    return await _intern.laden();
+  } catch (fehler) {
+    if (fehler?.code === "ERR_MODULE_NOT_FOUND" && String(fehler.message).includes(BIBLIOTHEK)) {
+      throw new EinbettungFehlt();
+    }
+    throw fehler;
+  }
 }
 
 let pipelinePromise = null;
@@ -32,7 +62,8 @@ let pipelinePromise = null;
 async function loadPipeline() {
   if (pipelinePromise) return pipelinePromise;
   pipelinePromise = (async () => {
-    const { pipeline, env } = await import("@huggingface/transformers");
+    const { pipeline, env } = await bibliothekLaden();
+    mkdirSync(CACHE_DIR, { recursive: true });
     // Cache-Verzeichnis explizit setzen — sonst landet das Modell in
     // unklaren Pfaden und der Cache wirkt nicht zwischen CLI-Aufrufen.
     env.cacheDir = CACHE_DIR;
@@ -43,6 +74,10 @@ async function loadPipeline() {
     });
     return extractor;
   })();
+  // Ein Fehlschlag bleibt nicht hängen: Der nächste Aufruf versucht es neu.
+  pipelinePromise.catch(() => {
+    pipelinePromise = null;
+  });
   return pipelinePromise;
 }
 

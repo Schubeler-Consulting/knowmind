@@ -78,21 +78,26 @@ export async function health() {
 }
 
 /**
- * Lädt ein Dokument hoch. Default-Pfad: Client rechnet die Embeddings
- * lokal und schickt sie mit — der Server speichert nur noch, ohne eigene
- * Berechnung. Skaliert deutlich besser.
+ * Lädt ein Dokument hoch. Ist die optionale Bibliothek für lokale Einbettung
+ * installiert (src/local-embedding.js), rechnet der Client die Embeddings
+ * selbst und schickt sie mit — der Server speichert nur noch. Fehlt sie (der
+ * Normalfall nach `npx -y knowmind …` seit 0.4.11), rechnet der Server.
  *
- * Wird KNOWMIND_EMBED_MODE=server gesetzt, geht der alte Pfad: Server
- * rechnet selbst. Sinnvoll als Fallback, wenn der Client kein Modell
- * laden kann (z. B. RAM-knapp).
+ * KNOWMIND_EMBED_MODE:
+ *   auto (Voreinstellung) — lokal, wenn die Bibliothek da ist, sonst still der Server.
+ *   client — lokal; fehlt die Bibliothek, sagt der Client einmal, wie man sie
+ *            nachrüstet, und der Server rechnet.
+ *   server — immer der Server (etwa wenn der Rechner wenig Arbeitsspeicher hat).
  */
+let nachruestHinweisGezeigt = false;
+
 export async function uploadDocument(title, content, opts = {}) {
   const { apiUrl, token } = loadConfig();
   if (!token) throw new Error("Kein Token konfiguriert.");
 
-  const mode = (process.env.KNOWMIND_EMBED_MODE || "client").toLowerCase();
+  const mode = (process.env.KNOWMIND_EMBED_MODE || "auto").toLowerCase();
   let body;
-  if (mode === "client") {
+  if (mode === "client" || mode === "auto") {
     try {
       const { prepareChunks, embedBatch, MODEL } = await import("./local-embedding.js");
       // prepareChunks zerlegt Text in Standard-Chunks UND extrahiert
@@ -111,9 +116,16 @@ export async function uploadDocument(title, content, opts = {}) {
         embeddingModel: MODEL,
       };
     } catch (err) {
-      process.stderr.write(
-        `[knowmind] lokales Embedding fehlgeschlagen, fallback auf Server: ${err.message}\n`,
-      );
+      if (err?.code === "KNOWMIND_EINBETTUNG_FEHLT") {
+        if (mode === "client" && !nachruestHinweisGezeigt) {
+          nachruestHinweisGezeigt = true;
+          process.stderr.write(`[knowmind] ${err.message}. Bis dahin rechnet der Server.\n`);
+        }
+      } else {
+        process.stderr.write(
+          `[knowmind] lokales Embedding fehlgeschlagen, fallback auf Server: ${err.message}\n`,
+        );
+      }
       body = { title, content };
     }
   } else {
@@ -152,4 +164,37 @@ export async function uploadDocument(title, content, opts = {}) {
 
 export async function listTools() {
   return await rpc("tools/list", {});
+}
+
+/**
+ * Prüft einen Token mit einem leichten Aufruf (knowmind_health) gegen den Server.
+ * Rückgabe { ok: true } oder { ok: false, art: "abgelehnt" | "netz", meldung }.
+ * Wirft nie: Die Eintragung (install) ist zu diesem Zeitpunkt schon geschrieben.
+ */
+export async function verbindungPruefen({ apiUrl, token, timeoutMs = 10000 }) {
+  let r;
+  try {
+    r = await fetch(`${apiUrl}/api/mcp/v1`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...HERKUNFT_CLI },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: rpcId++,
+        method: "tools/call",
+        params: { name: "knowmind_health", arguments: {} },
+      }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch (e) {
+    const meldung = e?.name === "TimeoutError" ? "keine Antwort" : (e?.cause?.code || e?.message || "Netzfehler");
+    return { ok: false, art: "netz", meldung };
+  }
+  const data = await r.json().catch(() => ({}));
+  if (r.ok && !data.error) return { ok: true };
+  // Abgelehnt heißt: Der Server kennt den Token nicht (401/403, JSON-RPC -32001).
+  // Jeder andere Fehler liegt am Server, nicht am Token.
+  if (r.status === 401 || r.status === 403 || data.error?.code === -32001) {
+    return { ok: false, art: "abgelehnt", meldung: data.error?.message ?? `HTTP ${r.status}` };
+  }
+  return { ok: false, art: "netz", meldung: data.error?.message ?? `HTTP ${r.status}` };
 }
