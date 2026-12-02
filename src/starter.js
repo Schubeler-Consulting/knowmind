@@ -7,7 +7,7 @@
 // die Datei nicht mehr, und der MCP-Server startet ohne Meldung nicht.
 //
 // Deshalb liegt der Starter in ~/.knowmind/mcp-starter.py. install legt ihn
-// dort ab und trägt diesen Pfad ein. Der Starter ruft `npx -y knowmind mcp`
+// dort ab und trägt diesen Pfad ein. Der Starter ruft `npx -y knowmind@latest mcp`
 // auf; ist der Zwischenspeicher leer, holt npx das Paket neu.
 //
 // Den Starter gibt es wegen des Konsolenfensters (src/mcp-starter.py, Johann

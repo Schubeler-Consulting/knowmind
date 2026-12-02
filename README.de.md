@@ -18,7 +18,7 @@ Kommandozeile und MCP-Server sind in jedem Tarif enthalten, auch dort.
 npm install -g knowmind
 ```
 
-Oder ohne Installation direkt als MCP-Server: `npx -y knowmind mcp`
+Oder ohne Installation direkt als MCP-Server: `npx -y knowmind@latest mcp`
 
 ## Einrichtung
 
@@ -134,12 +134,12 @@ knowmind-Datei, aber keinen Marker, wird sie übersprungen. Mit `--dry-run` sehe
 
 ## MCP-Server einrichten
 
-knowmind ist ein MCP-Server (`npx -y knowmind mcp`, stdio). Token aus dem knowmind.de-Dashboard
+knowmind ist ein MCP-Server (`npx -y knowmind@latest mcp`, stdio). Token aus dem knowmind.de-Dashboard
 (→ API-Tokens) als `KNOWMIND_TOKEN`; optional `KNOWMIND_API_URL` (Standard `https://knowmind.de`).
 
 **Claude Code**
 ```
-claude mcp add knowmind --env KNOWMIND_TOKEN=kmt_xxx --env KNOWMIND_API_URL=https://knowmind.de -- npx -y knowmind mcp
+claude mcp add knowmind --env KNOWMIND_TOKEN=kmt_xxx --env KNOWMIND_API_URL=https://knowmind.de -- npx -y knowmind@latest mcp
 ```
 
 **Claude Desktop / Cursor / Windsurf / Gemini CLI** (`claude_desktop_config.json`, `~/.cursor/mcp.json`, …; Zed erwartet denselben Eintrag unter `context_servers`)
@@ -148,7 +148,7 @@ claude mcp add knowmind --env KNOWMIND_TOKEN=kmt_xxx --env KNOWMIND_API_URL=http
   "mcpServers": {
     "knowmind": {
       "command": "npx",
-      "args": ["-y", "knowmind", "mcp"],
+      "args": ["-y", "knowmind@latest", "mcp"],
       "env": { "KNOWMIND_TOKEN": "kmt_xxx", "KNOWMIND_API_URL": "https://knowmind.de" }
     }
   }
@@ -158,7 +158,7 @@ claude mcp add knowmind --env KNOWMIND_TOKEN=kmt_xxx --env KNOWMIND_API_URL=http
 > 3.14 am üblichen Ort (`%LOCALAPPDATA%\Programs\Python\Python3…` oder `C:\Python3…`), starten die
 > eingetragenen Server ohne Konsolenfenster; Codex und der ausgegebene Befehl für Claude Code
 > nutzen `npx` direkt. Wer von Hand einträgt und `npx` nicht direkt startet,
-> nimmt `"command": "cmd"`, `"args": ["/c", "npx", "-y", "knowmind", "mcp"]`; Clients ohne eigene
+> nimmt `"command": "cmd"`, `"args": ["/c", "npx", "-y", "knowmind@latest", "mcp"]`; Clients ohne eigene
 > Konsole öffnen dann bei jedem Werkzeugaufruf ein Fenster.
 
 **VS Code / GitHub Copilot** (`.vscode/mcp.json` — Top-Level `servers` + `inputs`)
@@ -169,7 +169,7 @@ claude mcp add knowmind --env KNOWMIND_TOKEN=kmt_xxx --env KNOWMIND_API_URL=http
     "knowmind": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "knowmind", "mcp"],
+      "args": ["-y", "knowmind@latest", "mcp"],
       "env": { "KNOWMIND_TOKEN": "${input:knowmind-token}", "KNOWMIND_API_URL": "https://knowmind.de" }
     }
   }
@@ -180,7 +180,7 @@ claude mcp add knowmind --env KNOWMIND_TOKEN=kmt_xxx --env KNOWMIND_API_URL=http
 ```toml
 [mcp_servers.knowmind]
 command = "npx"
-args = ["-y", "knowmind", "mcp"]
+args = ["-y", "knowmind@latest", "mcp"]
 env = { KNOWMIND_TOKEN = "kmt_xxx", KNOWMIND_API_URL = "https://knowmind.de" }
 ```
 

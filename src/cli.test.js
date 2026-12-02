@@ -15,7 +15,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -81,6 +81,11 @@ test("install mit --token: kein Fehlalarm, Verbindung geprüft, nächster Schrit
     assert.equal(r.code, 0, r.stderr);
     assert.doesNotMatch(r.stdout + r.stderr, /LETZTER SCHRITT|Letzter Schritt|wirkungslos|KLARTEXT|WARNUNG/);
     assert.match(r.stdout, /✓ Verbunden mit 127\.0\.0\.1:\d+\. Starten Sie Cursor neu und stellen Sie dort eine Frage/);
+    // Seit 0.4.12: direkt danach ein ruhiger Satz, wo der Token steht und wo man ihn widerruft.
+    const zeilen = r.stdout.trim().split("\n");
+    assert.match(zeilen.at(-2), /✓ Verbunden/);
+    assert.match(zeilen.at(-1), /^Der Token steht im Klartext in .*[\\/]\.cursor[\\/]mcp\.json; widerrufen können Sie ihn unter 127\.0\.0\.1:\d+ → Cockpit → Zugangsschlüssel \(http:\/\/127\.0\.0\.1:\d+\/dashboard\/tokens\)\.$/);
+    assert.doesNotMatch(r.stdout, /gitignore/);
     assert.equal(r.stderr, "");
     // Genau ein leichter Aufruf mit dem übergebenen Token.
     assert.equal(s.anfragen.length, 1);
@@ -145,8 +150,8 @@ test("install --project mit --token: ein ruhiger Satz zu .gitignore und Widerruf
   try {
     const r = await laufen(["install", "cursor", "--project", "--token", "kmt_pruefung", "--api", s.url]);
     assert.equal(r.code, 0, r.stderr);
-    assert.match(r.stdout, /Hinweis: .*mcp\.json enthält Ihren Token; nehmen Sie die Datei in \.gitignore auf\./);
-    assert.match(r.stdout, /Widerrufen können Sie den Token jederzeit unter .*\/dashboard\/tokens\./);
+    assert.match(r.stdout, /Der Token steht im Klartext in .*mcp\.json; widerrufen können Sie ihn unter .*→ Cockpit → Zugangsschlüssel/);
+    assert.match(r.stdout, /Die Datei liegt im Projekt; nehmen Sie sie in \.gitignore auf\./);
     assert.doesNotMatch(r.stdout + r.stderr, /KLARTEXT|WARNUNG/);
   } finally {
     s.schliessen();
@@ -158,4 +163,33 @@ test("install mit einem Wert, der kein Token ist: Abbruch vor dem Schreiben", as
   assert.equal(r.code, 2);
   assert.match(r.stderr, /Token muss mit kmt_ beginnen/);
   assert.ok(!existsSync(join(r.heim, ".cursor", "mcp.json")));
+});
+
+test("install --help: --token schreibt Klartext, der Eintrag startet knowmind@latest", async () => {
+  const r = await laufen(["install", "--help"]);
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(r.stdout, /Mit --token steht der Token\s+im Klartext in der Config-Datei/);
+  assert.match(r.stdout, /npx -y knowmind@latest mcp/);
+  const hilfe = await laufen(["--help"]);
+  assert.match(hilfe.stdout, /mit --token steht der Token\s+im Klartext/);
+  assert.match(hilfe.stdout, /npx -y knowmind@latest mcp/);
+});
+
+test("ein bestehender Eintrag ohne Fassung wird beim nächsten install auf knowmind@latest umgestellt", async () => {
+  const heim = mkdtempSync(join(tmpdir(), "knowmind-cli-"));
+  const datei = join(heim, ".cursor", "mcp.json");
+  mkdirSync(join(heim, ".cursor"), { recursive: true });
+  writeFileSync(datei, JSON.stringify({
+    mcpServers: {
+      anderer: { command: "anderer-server", args: [] },
+      knowmind: { command: "npx", args: ["-y", "knowmind", "mcp", "--eigenes"], env: { KNOWMIND_TOKEN: "kmt_alt", KNOWMIND_API_URL: "https://knowmind.de" } },
+    },
+  }, null, 2));
+  const r = await laufen(["install", "cursor"], { heim, env: { KNOWMIND_TOKEN: "kmt_aus_der_umgebung" } });
+  assert.match(r.stdout, /aktualisiert/);
+  const neu = JSON.parse(readFileSync(datei, "utf-8")).mcpServers;
+  assert.deepEqual(neu.knowmind.args.slice(-3), ["knowmind@latest", "mcp", "--eigenes"]);
+  assert.ok(!neu.knowmind.args.includes("knowmind"), "alte Angabe ohne Fassung steht noch da");
+  assert.equal(neu.knowmind.env.KNOWMIND_TOKEN, "kmt_alt");
+  assert.deepEqual(neu.anderer, { command: "anderer-server", args: [] });
 });

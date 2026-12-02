@@ -1,5 +1,14 @@
 # Knowmind CLI — Änderungen
 
+## 0.4.12 (2026-12-02)
+
+- Verbesserungen bei der Einrichtung: Der Eintrag, den `knowmind install` schreibt, startet immer
+  die neueste Fassung (`npx -y knowmind@latest mcp`). Bestehende Einträge stellt `install` beim
+  nächsten Aufruf um.
+- Nach `install --token …` steht in einem Satz, in welcher Datei der Token liegt und wo Sie ihn
+  widerrufen (knowmind.de → Cockpit → Zugangsschlüssel). Die Hilfe beschreibt den Fall `--token`
+  genauer.
+
 ## 0.4.11 (2026-12-02)
 
 - Verbesserungen bei der Einrichtung: `knowmind install <ziel> --token …` prüft die Verbindung

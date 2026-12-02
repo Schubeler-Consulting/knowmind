@@ -22,7 +22,7 @@ npx -y knowmind login --token kmt_xxxxxxxx
 
 **Claude Code** (one command)
 ```
-claude mcp add knowmind --env KNOWMIND_TOKEN=kmt_xxx -- npx -y knowmind mcp
+claude mcp add knowmind --env KNOWMIND_TOKEN=kmt_xxx -- npx -y knowmind@latest mcp
 ```
 
 **Cursor** (`~/.cursor/mcp.json`) — the same `mcpServers` block works for Claude Desktop, Windsurf and Gemini CLI in their config files; Zed expects it under `context_servers`:
@@ -31,14 +31,14 @@ claude mcp add knowmind --env KNOWMIND_TOKEN=kmt_xxx -- npx -y knowmind mcp
   "mcpServers": {
     "knowmind": {
       "command": "npx",
-      "args": ["-y", "knowmind", "mcp"],
+      "args": ["-y", "knowmind@latest", "mcp"],
       "env": { "KNOWMIND_TOKEN": "kmt_xxx" }
     }
   }
 }
 ```
 
-**Any other MCP client**: knowmind is a standard MCP server over stdio (`npx -y knowmind mcp`). On Windows, `npx -y knowmind install <ide>` is the better way: if `pythonw.exe` from Python 3.10 to 3.14 sits in its default location (`%LOCALAPPDATA%\Programs\Python\Python3…` or `C:\Python3…`), the entries it writes start the server without a console window; Codex and the printed Claude Code command use `npx` directly. If you configure by hand and `npx` does not start directly, use `"command": "cmd"`, `"args": ["/c", "npx", "-y", "knowmind", "mcp"]`; clients without a console of their own then open a window with each tool call.
+**Any other MCP client**: knowmind is a standard MCP server over stdio (`npx -y knowmind@latest mcp`). On Windows, `npx -y knowmind install <ide>` is the better way: if `pythonw.exe` from Python 3.10 to 3.14 sits in its default location (`%LOCALAPPDATA%\Programs\Python\Python3…` or `C:\Python3…`), the entries it writes start the server without a console window; Codex and the printed Claude Code command use `npx` directly. If you configure by hand and `npx` does not start directly, use `"command": "cmd"`, `"args": ["/c", "npx", "-y", "knowmind@latest", "mcp"]`; clients without a console of their own then open a window with each tool call.
 
 `npx -y knowmind install <ide>` writes this configuration for you, for example `cursor`, `vscode`, `windsurf`, `zed`, `claude-desktop`, `gemini` or `codex`; `npx -y knowmind install list` shows all clients. For Claude Code it prints the `claude mcp add` command instead, and `--project` writes `.mcp.json` in the current folder.
 

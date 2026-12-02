@@ -11,9 +11,9 @@
 // (`${env:KNOWMIND_TOKEN}` / `${input:…}` / `${KNOWMIND_TOKEN}`); wo nicht, steht
 // ein Platzhalter mit Warnung. Nur mit ausdrücklichem `--token <wert>` wird ein
 // literaler Wert geschrieben — der Weg, den knowmind.de selbst vorgibt und mit
-// dem jede MCP-Konfiguration arbeitet. Seit 0.4.11 ohne Alarmton: Liegt die
-// Datei im Benutzerprofil, kommt kein Hinweis; liegt sie im Projekt (--project),
-// sagt ein Satz, dass sie in .gitignore gehört und wo man den Token widerruft.
+// dem jede MCP-Konfiguration arbeitet. Ohne Alarmton: Nach der Erfolgszeile sagt
+// ein Satz, in welcher Datei der Token im Klartext steht und wo man ihn widerruft;
+// liegt die Datei im Projekt (--project), auch, dass sie in .gitignore gehört.
 //
 // Erneuter Aufruf (seit 0.4.4): install ersetzt nur den eigenen Eintrag und
 // lässt jedes andere Byte der Datei stehen (src/konfig-text.js). Ein Token, das
@@ -30,7 +30,11 @@ import { starterAblegen, starterOrt } from "./starter.js";
 
 const DEFAULT_API = "https://knowmind.de";
 const NPX = "npx";
-const NPX_ARGS = ["-y", "knowmind", "mcp"];
+// Seit 0.4.12 an @latest gebunden: Ohne Fassung nimmt npx eine zwischengespeicherte
+// Fassung, sobald eine im Zwischenspeicher liegt, und Behebungen kommen nie an.
+// Der Preis ist eine Nachfrage bei der npm-Registry beim Start des Servers. Ein
+// erneuter `install` stellt bestehende Einträge um (serverEntry baut args neu).
+const NPX_ARGS = ["-y", "knowmind@latest", "mcp"];
 
 function home(...p) {
   return join(homedir(), ...p);
@@ -288,7 +292,7 @@ function claudeCodeBefehl(opts) {
     `  claude mcp add --scope user --transport stdio knowmind \\\n` +
     `    --env KNOWMIND_TOKEN=${tokenArg} \\\n` +
     `    --env KNOWMIND_API_URL=${opts.apiUrl} \\\n` +
-    `    -- npx -y knowmind mcp\n`
+    `    -- ${NPX} ${NPX_ARGS.join(" ")}\n`
   );
 }
 
@@ -317,7 +321,11 @@ export function runInstall(opts) {
     console.log("Unterstützte IDEs:");
     for (const [key, ide] of Object.entries(IDES)) console.log(`  ${key.padEnd(16)} ${ide.label}`);
     console.log("  all              alle dateibasierten IDEs auf einmal");
-    console.log("\nStandard: globale Config, Token als Referenz (kein Klartext). --project schreibt projektlokal.");
+    console.log(
+      "\nStandard: globale Config, Token als Verweis auf die Umgebung (kein Klartext). Mit --token steht der Token\n" +
+        "im Klartext in der Config-Datei. --project schreibt projektlokal.\n" +
+        `Der Eintrag startet immer die neueste Fassung: ${NPX} ${NPX_ARGS.join(" ")}`,
+    );
     return bericht;
   }
 
@@ -429,17 +437,8 @@ export function runInstall(opts) {
     }
   }
 
-  // Token im Klartext in einer Datei im Projektordner: Die landet sonst leicht
-  // im Repository. Im Benutzerprofil ist das der übliche Ort, dort kein Hinweis.
-  // Den Weg zu einem Token (ohne --token) nennt bin/knowmind.js (installAbschluss),
-  // nur wenn wirklich keiner da ist.
-  const imProjekt = literalToken && !dryRun && !printOnly ? bericht.dateien.filter((d) => d.projekt) : [];
-  if (imProjekt.length) {
-    const base = apiUrl || DEFAULT_API;
-    console.log(
-      `\nHinweis: ${imProjekt.map((d) => d.path).join(", ")} enthält Ihren Token; nehmen Sie die Datei in .gitignore auf. ` +
-        `Widerrufen können Sie den Token jederzeit unter ${base}/dashboard/tokens.`,
-    );
-  }
+  // Wo der Token steht und wie man ihn widerruft, sagt bin/knowmind.js
+  // (installAbschluss) nach der Erfolgszeile; ebenso den Weg zu einem Token,
+  // wenn wirklich keiner da ist.
   return bericht;
 }
