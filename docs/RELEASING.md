@@ -11,7 +11,7 @@
 | npm-Paket | `knowmind` |
 | MCP-Registry-Name (`server.json` `name` = `package.json` `mcpName`) | `io.github.Schubeler-Consulting/knowmind` |
 | Repository | `https://github.com/Schubeler-Consulting/knowmind` (Org „SC-Repo-Space") |
-| Start-Kommando (überall) | `npx -y knowmind mcp` (stdio) |
+| Start-Kommando (überall) | `npx -y knowmind@latest mcp` (stdio) |
 | Auth | ENV `KNOWMIND_TOKEN` (Pflicht, secret) + `KNOWMIND_API_URL` (Standard `https://knowmind.de`) |
 | Remote-Endpoint (optional) | `https://knowmind.de/api/mcp/v1` (streamable-HTTP, Bearer) |
 

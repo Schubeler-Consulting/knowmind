@@ -62,9 +62,9 @@ const sicherungen = (datei) => readdirSync(join(datei, "..")).filter((f) => f.in
 test("startBefehl: Windows mit Python über den Starter im Benutzerverzeichnis, sonst npx", () => {
   const mit = startBefehl({ plattform: "win32", pythonw: PYTHONW, heim: "C:/Users/nutzer" });
   assert.equal(mit.command, PYTHONW);
-  assert.deepEqual(mit.args, [join("C:/Users/nutzer", ".knowmind", "mcp-starter.py"), "npx", "-y", "knowmind", "mcp"]);
+  assert.deepEqual(mit.args, [join("C:/Users/nutzer", ".knowmind", "mcp-starter.py"), "npx", "-y", "knowmind@latest", "mcp"]);
   assert.ok(!mit.args[0].includes("npm-cache") && !mit.args[0].includes("node_modules"));
-  assert.deepEqual(startBefehl({ plattform: "win32", pythonw: null }).args, ["-y", "knowmind", "mcp"]);
+  assert.deepEqual(startBefehl({ plattform: "win32", pythonw: null }).args, ["-y", "knowmind@latest", "mcp"]);
   assert.equal(startBefehl({ plattform: "win32", pythonw: null }).command, "npx");
   assert.equal(startBefehl({ plattform: "linux" }).command, "npx");
   assert.equal(startBefehl({ plattform: "darwin" }).command, "npx");
@@ -75,7 +75,7 @@ test("Neueinrichtung, Windows mit Python: Eintrag zeigt auf ~/.knowmind, Starter
   const e = lesenJson(cursorDatei()).mcpServers.knowmind;
   assert.equal(e.command, PYTHONW);
   assert.equal(e.args[0], starterOrt(heim));
-  assert.deepEqual(e.args.slice(1), ["npx", "-y", "knowmind", "mcp"]);
+  assert.deepEqual(e.args.slice(1), ["npx", "-y", "knowmind@latest", "mcp"]);
   assert.equal(readFileSync(starterOrt(heim), "utf-8"), readFileSync(MITGELIEFERT, "utf-8"));
   assert.deepEqual(sicherungen(cursorDatei()), [], "neue Datei braucht keine Sicherung");
 });
@@ -84,7 +84,7 @@ test("Neueinrichtung, Windows ohne Python: npx direkt, kein Starter", () => {
   install("cursor", ohnePython());
   const e = lesenJson(cursorDatei()).mcpServers.knowmind;
   assert.equal(e.command, "npx");
-  assert.deepEqual(e.args, ["-y", "knowmind", "mcp"]);
+  assert.deepEqual(e.args, ["-y", "knowmind@latest", "mcp"]);
   assert.equal(existsSync(starterOrt(heim)), false);
 });
 
@@ -134,7 +134,7 @@ test("Berichtigung einer Cache-Einrichtung: eigener Eintrag neu, Rest byte-gleic
   const e = lesenJson(cursorDatei()).mcpServers.knowmind;
   assert.equal(e.args[0], starterOrt(heim));
   assert.ok(!JSON.stringify(e).includes("npm-cache"));
-  assert.deepEqual(e.args.slice(1), ["npx", "-y", "knowmind", "mcp", "--eigenes"], "eigenes Argument fehlt");
+  assert.deepEqual(e.args.slice(1), ["npx", "-y", "knowmind@latest", "mcp", "--eigenes"], "eigenes Argument fehlt");
   assert.equal(e.env.KNOWMIND_TOKEN, "kmt_eigenes_token", "eingetragenes Token überschrieben");
   assert.equal(e.env.EIGENE, "1");
   assert.equal(e.env.KNOWMIND_API_URL, "https://knowmind.de");
@@ -208,6 +208,8 @@ test("Codex (TOML): npx, fremde Abschnitte byte-gleich, Token bleibt, zweiter La
   assert.ok(neu.endsWith(schluss), "Text nach dem Eintrag verändert");
   const e = tomlEintragLesen(neu);
   assert.equal(e.command, "npx");
+  // Seit 0.4.12: der alte Eintrag ohne Fassung steht danach auf knowmind@latest.
+  assert.deepEqual(e.args, ["-y", "knowmind@latest", "mcp"]);
   assert.equal(e.env.KNOWMIND_TOKEN, "kmt_eigenes_token");
   assert.equal(e.env.KNOWMIND_API_URL, "https://knowmind.de");
   assert.match(neu, /startup_timeout_sec = 60/);
@@ -268,7 +270,7 @@ test("Claude-Code-Befehl: Name vor den --env-Angaben, dann -- und npx", () => {
   const trenner = teile.indexOf("--");
   assert.ok(name > 0 && name < ersteEnv, `Name steht hinter --env: ${teile.join(" ")}`);
   assert.ok(teile.lastIndexOf("--env") < trenner, "--env hinter dem Trenner");
-  assert.deepEqual(teile.slice(trenner + 1), ["npx", "-y", "knowmind", "mcp"]);
+  assert.deepEqual(teile.slice(trenner + 1), ["npx", "-y", "knowmind@latest", "mcp"]);
 });
 
 test("Claude-Code-Befehl: Claude Code nimmt ihn an (nur wenn claude installiert ist)", (t) => {
@@ -288,7 +290,7 @@ test("Claude-Code-Befehl: Claude Code nimmt ihn an (nur wenn claude installiert 
   assert.equal(r.status, 0, r.stderr || r.stdout);
   const e = JSON.parse(readFileSync(join(projekt, ".mcp.json"), "utf-8")).mcpServers.knowmind;
   assert.equal(e.command, "npx");
-  assert.deepEqual(e.args, ["-y", "knowmind", "mcp"]);
+  assert.deepEqual(e.args, ["-y", "knowmind@latest", "mcp"]);
   assert.deepEqual(e.env, { KNOWMIND_TOKEN: "kmt_probe", KNOWMIND_API_URL: "https://knowmind.de" });
 
   // Gegenprobe: die Form bis 0.4.4 (Name hinter den --env-Angaben) lehnt Claude Code ab.

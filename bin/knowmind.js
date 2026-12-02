@@ -88,6 +88,9 @@ Befehle:
                        knowmind als MCP-Server in eine IDE eintragen
                        (cursor, vscode, windsurf, antigravity, zed, jetbrains, gemini,
                        codex, claude-code, claude-desktop, all). 'install list' zeigt alle.
+                       Der Eintrag startet immer die neueste Fassung (npx -y knowmind@latest mcp).
+                       Ohne --token verweist er auf KNOWMIND_TOKEN; mit --token steht der Token
+                       im Klartext in der Config-Datei.
 
 ENV-Override:
   KNOWMIND_API_URL     z. B. https://knowmind.de
@@ -155,6 +158,18 @@ async function installAbschluss(bericht, flagToken, api, ideKey) {
   const apiUrl = api || "https://knowmind.de";
   const host = apiUrl.replace(/^https?:\/\//, "").replace(/\/+$/, "");
   const ergebnis = await verbindungPruefen({ apiUrl, token });
+  // Seit 0.4.12: Mit --token steht der Token im Klartext in der Datei. Ein ruhiger
+  // Satz nach der Erfolgszeile sagt, wo, und wie man ihn widerruft.
+  const ablage = () => {
+    if (!flagToken || !bericht.dateien.length) return;
+    const dateien = [...new Set(bericht.dateien.map((d) => d.path))];
+    const imProjekt = bericht.dateien.some((d) => d.projekt);
+    console.log(
+      `Der Token steht im Klartext in ${dateien.join(", ")}; widerrufen können Sie ihn unter ` +
+        `${host} → Cockpit → Zugangsschlüssel (${apiUrl}/dashboard/tokens).` +
+        (imProjekt ? " Die Datei liegt im Projekt; nehmen Sie sie in .gitignore auf." : ""),
+    );
+  };
   if (ergebnis.ok) {
     const programme = [...new Set(bericht.dateien.map((d) => d.label))];
     const anleitungen = [...new Set(bericht.anleitungen)];
@@ -168,6 +183,7 @@ async function installAbschluss(bericht, flagToken, api, ideKey) {
       schritt = `Führen Sie die Anleitung oben aus und stellen Sie in ${aufzaehlen(anleitungen)} eine Frage; knowmind steht dann als Werkzeug bereit.`;
     }
     console.log(`\n✓ Verbunden mit ${host}. ${schritt}`);
+    ablage();
     return;
   }
   if (ergebnis.art === "abgelehnt") {
@@ -181,6 +197,7 @@ async function installAbschluss(bericht, flagToken, api, ideKey) {
   console.log(
     `\n! ${host} war nicht erreichbar (${ergebnis.meldung}). Die Eintragung ist gespeichert und verbindet, sobald der Dienst antwortet.`,
   );
+  ablage();
 }
 
 async function runLogin() {
