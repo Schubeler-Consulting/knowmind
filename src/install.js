@@ -76,12 +76,18 @@ const IDES = {
     globalPath: () => home(".codeium", "windsurf", "mcp_config.json"),
     projectPath: null,
   },
+  // Antigravity ab 2.0 (App, IDE und CLI) liest ~/.gemini/config/mcp_config.json
+  // (antigravity.google/docs/mcp, Stand 02.12.2026; unter Windows %USERPROFILE%).
+  // Antigravity 1.x liest ~/.gemini/antigravity/mcp_config.json (nachgesehen in
+  // 1.16.5) und legt die Datei beim ersten Start selbst an. Liegt sie da, wird
+  // der Eintrag dort mitgeführt; neu angelegt wird sie nie.
   antigravity: {
     label: "Google Antigravity",
     family: "mcpServers",
     secret: "literal-only",
     globalPath: () => home(".gemini", "config", "mcp_config.json"),
     projectPath: null,
+    aeltereFassungen: [{ label: "Google Antigravity 1.x", pfad: () => home(".gemini", "antigravity", "mcp_config.json") }],
   },
   zed: {
     label: "Zed",
@@ -261,18 +267,49 @@ function stempel(d = new Date()) {
 
 /**
  * Schreibt `neu` nach `path`, wenn es sich vom Bestand unterscheidet. Vorher
- * liegt eine Sicherung daneben. Rückgabe: "neu", "geändert" oder "unverändert".
+ * liegt eine Sicherung daneben, außer die Datei fehlte oder war leer.
+ * Rückgabe: "neu", "geändert" oder "unverändert".
  */
 function schreibenMitSicherung(path, alt, neu) {
   if (alt === neu) return { ergebnis: "unverändert" };
   mkdirSync(dirname(path), { recursive: true });
+  const leer = alt === null || !alt.trim();
   let sicherung = null;
-  if (alt !== null) {
+  if (!leer) {
     sicherung = `${path}.knowmind-sicherung-${stempel()}`;
     copyFileSync(path, sicherung);
   }
   writeFileSync(path, neu, "utf-8");
-  return { ergebnis: alt === null ? "neu" : "geändert", sicherung };
+  return { ergebnis: leer ? "neu" : "geändert", sicherung };
+}
+
+/**
+ * Führt den Eintrag in Dateien mit, die eine ältere Fassung des Clients liest
+ * (`aeltereFassungen` in der Liste oben). Nur wenn die Datei schon da ist, und
+ * wie überall: nur der eigene Eintrag ändert sich, vorher liegt eine Sicherung
+ * daneben.
+ */
+function aeltereFassungenNachziehen(ide, entryOpts, dryRun, bericht) {
+  for (const fassung of ide.aeltereFassungen ?? []) {
+    const datei = fassung.pfad();
+    if (!existsSync(datei)) continue;
+    const alterText = readFileSync(datei, "utf-8");
+    let neuerText;
+    try {
+      neuerText = mergeInto(alterText, ide, entryOpts);
+    } catch (fehler) {
+      console.error(`! ${fassung.label}: ${datei} ist nicht lesbar (${fehler.message}) — übersprungen, nicht überschrieben.`);
+      continue;
+    }
+    if (dryRun) {
+      console.log(`# ${fassung.label} — DRY RUN → ${datei}`);
+      console.log(neuerText);
+      console.log("");
+      continue;
+    }
+    console.log(meldung({ label: fassung.label }, datei, schreibenMitSicherung(datei, alterText, neuerText)));
+    bericht.dateien.push({ label: ide.label, path: datei, projekt: false });
+  }
 }
 
 function meldung(ide, path, { ergebnis, sicherung }) {
@@ -420,6 +457,7 @@ export function runInstall(opts) {
       console.log(`# ${ide.label} — DRY RUN → ${path}`);
       console.log(neuerText);
       console.log("");
+      if (!project) aeltereFassungenNachziehen(ide, entryOpts, true, bericht);
       continue;
     }
 
@@ -427,6 +465,7 @@ export function runInstall(opts) {
     const ergebnis = schreibenMitSicherung(path, alterText, neuerText);
     console.log(meldung(ide, path, ergebnis));
     bericht.dateien.push({ label: ide.label, path, projekt: Boolean(project) });
+    if (!project) aeltereFassungenNachziehen(ide, entryOpts, false, bericht);
     if (ergebnis.ergebnis === "unverändert" || literalToken) continue;
     if (ide.secret === "env") {
       console.log(`    → Setzen Sie KNOWMIND_TOKEN in Ihrer Umgebung oder rufen Sie install mit --token auf.`);
