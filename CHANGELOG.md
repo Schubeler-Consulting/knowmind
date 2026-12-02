@@ -1,5 +1,16 @@
 # Knowmind CLI — Änderungen
 
+## 0.4.11 (2026-12-02)
+
+- Verbesserungen bei der Einrichtung: `knowmind install <ziel> --token …` prüft die Verbindung
+  einmal und nennt den nächsten Schritt in einem Satz. Der Hinweis auf einen fehlenden Token
+  erscheint nur noch, wenn wirklich keiner da ist.
+- Kleinerer Download: `npx -y knowmind` lädt unter 1 MB statt rund 140 MB. Die Bibliothek für
+  lokale Einbettung ist optional; ohne sie rechnet knowmind.de die Einbettungen. Wer lokal rechnen
+  will: `npm install -g knowmind @huggingface/transformers`.
+- Neu: `knowmind --version` (auch `-v`).
+- Der MCP-Registry-Eintrag nennt zusätzlich den Fernzugang `https://knowmind.de/api/mcp/v1`.
+
 ## 0.4.10 (2026-11-17)
 
 - Neu: `knowmind init --client codex` richtet neben dem Block in `AGENTS.md` auch den Abruf vor

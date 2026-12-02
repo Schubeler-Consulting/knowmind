@@ -50,7 +50,12 @@ knowmind health
 knowmind status                     # Lebenszeichen des Gedächtnisses als Bericht
 knowmind status --line              # einzeilige Statusline für Ihr KI-Werkzeug
 knowmind config
+knowmind --version
 ```
+
+`upload` und `sync` lassen die Einbettungen von knowmind.de rechnen. Wer sie auf dem eigenen
+Rechner rechnen will, installiert die optionale Bibliothek neben knowmind:
+`npm install -g knowmind @huggingface/transformers` (rund 140 MB, dazu beim ersten Lauf das Modell).
 
 Die Statusline (`knowmind status --line`) zeigt knowmind als grüne Lampe direkt in Ihrem
 KI-Werkzeug: ruhig grün, wenn erreichbar, grünes Flackern wie eine Festplatten-LED, während
