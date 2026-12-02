@@ -175,6 +175,29 @@ test("Jeder Client mit Datei: Berichtigung lässt fremde Einträge byte-gleich",
   assert.equal(vs.inputs.filter((i) => i.id === "knowmind-token").length, 1);
 });
 
+test("Antigravity im leeren Benutzerordner: Eintrag in ~/.gemini/config/mcp_config.json, sonst keine Datei", () => {
+  install("antigravity", ohnePython());
+  const e = lesenJson(join(heim, ".gemini", "config", "mcp_config.json")).mcpServers.knowmind;
+  assert.deepEqual(e.args, ["-y", "knowmind@latest", "mcp"]);
+  assert.ok(!existsSync(join(heim, ".gemini", "antigravity")), "Ordner von Antigravity 1.x darf nicht entstehen");
+});
+
+test("Antigravity 1.x: vorhandene ~/.gemini/antigravity/mcp_config.json bekommt den Eintrag, Fremdes bleibt", () => {
+  const leer = join(heim, ".gemini", "antigravity", "mcp_config.json");
+  mkdirSync(join(leer, ".."), { recursive: true });
+  writeFileSync(leer, ""); // so legt Antigravity 1.x die Datei beim ersten Start an
+  install("antigravity", ohnePython());
+  assert.deepEqual(lesenJson(leer).mcpServers.knowmind.args, ["-y", "knowmind@latest", "mcp"]);
+  assert.ok(existsSync(join(heim, ".gemini", "config", "mcp_config.json")));
+  assert.deepEqual(sicherungen(leer), [], "eine leere Datei braucht keine Sicherung");
+
+  const alt = cacheEinrichtung(leer);
+  install("antigravity", mitPython());
+  ausserhalbGleich(alt, readFileSync(leer, "utf-8"));
+  assert.equal(lesenJson(leer).mcpServers.knowmind.args[0], starterOrt(heim));
+  assert.equal(sicherungen(leer).length, 1, "Sicherung fehlt");
+});
+
 test("VS Code: fehlende Eingabe für das Token wird einmal angehängt", () => {
   const datei = _internals.IDES.vscode.globalPath();
   mkdirSync(join(datei, ".."), { recursive: true });

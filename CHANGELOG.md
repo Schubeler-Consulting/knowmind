@@ -1,5 +1,9 @@
 # Knowmind CLI — Änderungen
 
+## 0.4.13 (2026-12-02)
+
+- Verbesserungen der Stabilität bei `knowmind install`.
+
 ## 0.4.12 (2026-12-02)
 
 - Verbesserungen bei der Einrichtung: Der Eintrag, den `knowmind install` schreibt, startet immer
