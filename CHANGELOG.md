@@ -1,5 +1,12 @@
 # Knowmind CLI — Änderungen
 
+## 0.4.14 (2026-12-10)
+
+- Neu: `knowmind mcp --profil lokal` (oder `KNOWMIND_MCP_PROFIL=lokal`) für lokale Modelle in
+  LM Studio, Jan, AnythingLLM und Ollama-Oberflächen. knowmind bietet dann nur Abrufen und Speichern
+  an; die Werkzeugbeschreibungen belegen rund 600 statt rund 12.300 Token, und ein Modell mit kleinem
+  Kontext beantwortet die erste Frage. Ohne Schalter bleibt alles wie bisher.
+
 ## 0.4.13 (2026-12-02)
 
 - Verbesserungen der Stabilität bei `knowmind install`.
