@@ -1,6 +1,6 @@
 {
   "name": "knowmind",
-  "version": "0.4.14",
+  "version": "0.4.15",
   "mcpName": "io.github.Schubeler-Consulting/knowmind",
   "description": "Knowmind — das Agentengehirn aus Deutschland: CLI + MCP-Server (Langzeitgedächtnis & Wissensgraph für Ihre KI, Server in Deutschland).",
   "type": "module",
@@ -42,7 +42,7 @@
     "yaml": "^2.9.1"
   },
   "peerDependencies": {
-    "@huggingface/transformers": "^3.5.0"
+    "@huggingface/transformers": "^3.5.0 || ^4.0.0"
   },
   "peerDependenciesMeta": {
     "@huggingface/transformers": {
