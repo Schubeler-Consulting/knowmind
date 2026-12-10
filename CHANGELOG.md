@@ -1,5 +1,9 @@
 # Knowmind CLI — Änderungen
 
+## 0.4.15 (2026-12-10)
+
+- Verbesserungen der Stabilität.
+
 ## 0.4.14 (2026-12-10)
 
 - Neu: `knowmind mcp --profil lokal` (oder `KNOWMIND_MCP_PROFIL=lokal`) für lokale Modelle in
