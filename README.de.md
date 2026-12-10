@@ -161,6 +161,12 @@ claude mcp add knowmind --env KNOWMIND_TOKEN=kmt_xxx --env KNOWMIND_API_URL=http
 > nimmt `"command": "cmd"`, `"args": ["/c", "npx", "-y", "knowmind@latest", "mcp"]`; Clients ohne eigene
 > Konsole öffnen dann bei jedem Werkzeugaufruf ein Fenster.
 
+**Lokale Modelle** (LM Studio, Jan, AnythingLLM, Ollama-Oberflächen): in `args` hinter `"mcp"` noch
+`"--profil", "lokal"` eintragen oder `KNOWMIND_MCP_PROFIL=lokal` setzen. knowmind bietet dann nur
+Abrufen und Speichern an, rund 600 statt rund 12.300 Token Werkzeugbeschreibung; so beantwortet auch
+ein Modell mit kleinem Kontext die erste Frage. Die Kontextlänge des Modells trotzdem auf mindestens
+32.768 Token stellen.
+
 **VS Code / GitHub Copilot** (`.vscode/mcp.json` — Top-Level `servers` + `inputs`)
 ```json
 {

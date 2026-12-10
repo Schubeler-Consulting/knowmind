@@ -28,6 +28,14 @@
  * konfigurierter, aber UNGÜLTIGER Token führt weiterhin zum harten
  * Verbindungsfehler, damit MCP-Clients nicht fälschlich „connected" anzeigen.
  *
+ * Seit 0.4.14 gibt es PROFILE (`knowmind mcp --profil lokal` oder
+ * KNOWMIND_MCP_PROFIL=lokal). Das Profil „lokal“ spricht mit
+ * {apiUrl}/api/mcp/v1/lokal: dasselbe knowmind, aber nur Abrufen und Speichern.
+ * Die Standardliste belegt rund 12.300 Token, die lokale rund 600. Ein lokales
+ * Modell (LM Studio, Jan, Ollama-Oberflächen) mit 4.096 Token Kontext scheitert
+ * sonst schon an der ersten Frage. Das Profil gilt für Discovery, initialize,
+ * tools/list und tools/call.
+ *
  * Protokoll: stdio mit zeilenweise JSON (NDJSON-Style). Jedes Frame ist ein
  * vollständiges JSON-RPC-Objekt.
  */
@@ -35,6 +43,41 @@ import { readFileSync } from "node:fs";
 import { loadConfig, VERSION } from "./config.js";
 import { starterAblegen } from "./starter.js";
 import { createInterface } from "node:readline";
+
+/**
+ * Profile der Plattform und ihr Pfad. „lokal“ führt nur Abrufen und Speichern
+ * für lokale Modelle mit kleinem Kontext.
+ */
+export const PROFILE = Object.freeze({
+  standard: "/api/mcp/v1",
+  lokal: "/api/mcp/v1/lokal",
+});
+
+/** Werkzeuge des Profils „lokal“, für den Rückfall ohne Discovery. */
+const LOKALE_WERKZEUGE = new Set(["knowmind_recall_memories", "knowmind_store_memory"]);
+
+/**
+ * Wählt das Profil aus `--profil <name>` (auch `--profil=<name>`) oder
+ * KNOWMIND_MCP_PROFIL. Der Schalter geht vor. Ein unbekannter Name fällt auf
+ * „standard“ zurück und bringt eine Warnung für stderr mit.
+ */
+export function profilWaehlen(argv = [], env = process.env) {
+  let roh;
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === "--profil") roh = argv[i + 1];
+    else if (typeof argv[i] === "string" && argv[i].startsWith("--profil=")) roh = argv[i].slice(9);
+  }
+  roh = roh ?? env.KNOWMIND_MCP_PROFIL ?? "standard";
+  const name = String(roh).trim().toLowerCase() || "standard";
+  if (Object.hasOwn(PROFILE, name)) return { profil: name };
+  return {
+    profil: "standard",
+    warnung: `[knowmind] Unbekanntes Profil "${roh}", nutze standard. Möglich: ${Object.keys(PROFILE).join(", ")}.`,
+  };
+}
+
+/** Der MCP-Pfad eines Profils. */
+export const mcpPfad = (profil) => PROFILE[profil] ?? PROFILE.standard;
 
 /** Methoden, die lokal beantwortet werden (alles andere geht an den Server). */
 const LOCAL_METHODS = new Set(["initialize", "ping"]);
@@ -52,12 +95,12 @@ function localInitializeResult() {
   };
 }
 
-async function forwardToServer(method, params) {
+async function forwardToServer(method, params, pfad = PROFILE.standard) {
   const { apiUrl, token } = loadConfig();
   if (!token)
     throw new Error("Knowmind: kein Token konfiguriert. `knowmind login` zuerst.");
 
-  const r = await fetch(`${apiUrl}/api/mcp/v1`, {
+  const r = await fetch(`${apiUrl}${pfad}`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -87,13 +130,13 @@ function write(obj) {
 }
 
 /**
- * Öffentliche Server-Discovery (kein Auth nötig): GET {apiUrl}/api/mcp/v1
+ * Öffentliche Server-Discovery (kein Auth nötig): GET {apiUrl}{pfad}
  * liefert { name, version, protocolVersion, tools: [...] }. Grundlage des
  * Discovery-Modus ohne Token.
  */
-async function fetchPublicDiscovery() {
+async function fetchPublicDiscovery(pfad = PROFILE.standard) {
   const { apiUrl } = loadConfig();
-  const r = await fetch(`${apiUrl}/api/mcp/v1`, {
+  const r = await fetch(`${apiUrl}${pfad}`, {
     headers: { accept: "application/json" },
   });
   if (!r.ok) throw new Error(`Knowmind-Server: HTTP ${r.status}`);
@@ -183,16 +226,18 @@ function ladeFallback() {
   }
 }
 
-function fallbackTools() {
+function fallbackTools(profil = "standard") {
   const d = ladeFallback();
-  return Array.isArray(d.tools) ? d.tools : [];
+  const tools = Array.isArray(d.tools) ? d.tools : [];
+  return profil === "lokal" ? tools.filter((t) => LOKALE_WERKZEUGE.has(t?.name)) : tools;
 }
 
 function fallbackStand() {
   return ladeFallback().stand || "unbekannt";
 }
 
-export async function runStdioServer() {
+export async function runStdioServer({ profil = "standard" } = {}) {
+  const pfad = mcpPfad(profil);
   // Der Starter unter ~/.knowmind/ (src/starter.js) bekommt den Stand dieser
   // Fassung, falls er älter ist. Nur eine vorhandene Datei, nur nach oben, und
   // ein Fehler hier hält den Server nicht auf.
@@ -259,7 +304,7 @@ export async function runStdioServer() {
           // Discovery übernehmen; bei Fehler lokaler Default.
           const initResult = localInitializeResult();
           try {
-            const pub = await fetchPublicDiscovery();
+            const pub = await fetchPublicDiscovery(pfad);
             if (pub && typeof pub === "object") {
               if (typeof pub.protocolVersion === "string")
                 initResult.protocolVersion = pub.protocolVersion;
@@ -278,7 +323,7 @@ export async function runStdioServer() {
         if (req.method === "tools/list") {
           let tools = [];
           try {
-            const pub = await fetchPublicDiscovery();
+            const pub = await fetchPublicDiscovery(pfad);
             tools = Array.isArray(pub?.tools) ? pub.tools : [];
           } catch (e) {
             // Der Weg zur Discovery kann versperrt sein: eine Sandbox ohne
@@ -286,7 +331,7 @@ export async function runStdioServer() {
             // es hier einen Fehler, und der Aufrufer sah KEIN einziges
             // Werkzeug — für eine Inspektion sieht das aus wie ein Server ohne
             // Funktionen. Deshalb der mitgelieferte Stand.
-            tools = fallbackTools();
+            tools = fallbackTools(profil);
             process.stderr.write(
               `knowmind: Discovery nicht erreichbar (${e instanceof Error ? e.message : String(e)}), ` +
                 `nutze die mitgelieferte Werkzeugliste (${tools.length} Werkzeuge, Stand ${fallbackStand()}).
@@ -339,7 +384,7 @@ export async function runStdioServer() {
         // zurückfallen — Proxy-Charakter und Offline-Robustheit bleiben.
         let initResult = localInitializeResult();
         try {
-          const upstreamInit = await forwardToServer("initialize", req.params);
+          const upstreamInit = await forwardToServer("initialize", req.params, pfad);
           const serverResult =
             upstreamInit && typeof upstreamInit === "object" && "result" in upstreamInit
               ? upstreamInit.result
@@ -371,7 +416,7 @@ export async function runStdioServer() {
 
       // Alles andere (tools/list, tools/call, prompts/list, prompts/get, …)
       // geht 1:1 an den Server — Definitionen bleiben dadurch immer synchron.
-      const upstream = await forwardToServer(req.method, req.params);
+      const upstream = await forwardToServer(req.method, req.params, pfad);
       // Upstream-Response hat eigene jsonrpc/id-Felder — die müssen durch
       // die Client-id ersetzt werden, damit der Client korrekt zuordnet.
       const response = {

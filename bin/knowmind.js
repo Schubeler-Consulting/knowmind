@@ -22,7 +22,7 @@ import {
   verbindungPruefen,
 } from "../src/client.js";
 import { loadConfig, saveConfig, configPath, VERSION } from "../src/config.js";
-import { runStdioServer } from "../src/mcp-stdio.js";
+import { runStdioServer, profilWaehlen } from "../src/mcp-stdio.js";
 import { syncDirectory } from "../src/sync.js";
 import { trefferKopf } from "../src/anzeige.js";
 import { runInit, runUninstallHook, detectClients } from "../src/init.js";
@@ -82,7 +82,11 @@ Befehle:
                        --line: einzeilige Statusline (grüne HDD-LED, flackert
                        bei Aktivität, rot bei Ausfall) — für die Statusline
                        eines KI-Werkzeugs, z. B. Claude Code.
-  knowmind mcp         Stdio-MCP-Server für lokale AI-Clients
+  knowmind mcp [--profil lokal]
+                       Stdio-MCP-Server für lokale AI-Clients.
+                       --profil lokal: nur Abrufen und Speichern (rund 600 statt
+                       12.300 Token Werkzeugliste), für lokale Modelle in LM Studio,
+                       Jan, AnythingLLM oder Ollama-Oberflächen.
   knowmind --version   Fassung ausgeben (auch -v)
   knowmind install <ide> [--project] [--print] [--dry-run] [--token T] [--api URL]
                        knowmind als MCP-Server in eine IDE eintragen
@@ -95,6 +99,7 @@ Befehle:
 ENV-Override:
   KNOWMIND_API_URL     z. B. https://knowmind.de
   KNOWMIND_TOKEN       Bearer-Token (überschreibt Config-File)
+  KNOWMIND_MCP_PROFIL  lokal oder standard, wie --profil bei knowmind mcp
 `);
 }
 
@@ -434,9 +439,12 @@ try {
     case "status":
       await runStatus();
       break;
-    case "mcp":
-      await runStdioServer();
+    case "mcp": {
+      const wahl = profilWaehlen(args.slice(1));
+      if (wahl.warnung) process.stderr.write(`${wahl.warnung}\n`);
+      await runStdioServer({ profil: wahl.profil });
       break;
+    }
     case "install":
       await runInstallCmd();
       break;
