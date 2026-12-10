@@ -110,14 +110,15 @@ export function loadConfig() {
 }
 
 /**
- * KNOWMIND_TOKEN aus der Umgebung, aber nur, wenn er wie ein Zugangsschlüssel
- * aussieht. Seit 0.4.16: Ein Platzhalter wie `${KNOWMIND_TOKEN}` oder
+ * KNOWMIND_TOKEN aus der Umgebung, außer er ist leer oder ein Platzhalter.
+ * Seit 0.4.16: Ein Platzhalter wie `${KNOWMIND_TOKEN}`, `$KNOWMIND_TOKEN` oder
  * `<Ihr Token>`, den ein Client unaufgelöst durchreicht, verdeckte bis dahin
  * den gültigen Schlüssel aus der Datei.
  */
 export function envToken() {
   const wert = (process.env.KNOWMIND_TOKEN ?? "").trim();
-  return wert.startsWith("kmt_") ? wert : null;
+  if (!wert || wert.startsWith("$") || wert.startsWith("<") || wert.includes("{")) return null;
+  return wert;
 }
 
 /** Legt ~/.knowmind an, nur für diesen Benutzer lesbar, und gibt den Pfad zurück. */
