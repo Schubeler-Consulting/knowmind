@@ -20,6 +20,20 @@ npm install -g knowmind
 
 Oder ohne Installation direkt als MCP-Server: `npx -y knowmind@latest mcp`
 
+## Vom Agenten einrichten lassen
+
+Sagen Sie Ihrem KI-Agenten (Claude Code, Codex, Gemini CLI, Cursor, Mistral Vibe oder jedem Agenten mit Terminal):
+
+> Richte knowmind nach https://knowmind.de/agent ein.
+
+Der Agent führt einen Befehl aus:
+
+```
+npx -y knowmind@latest verbinden --ja
+```
+
+Er öffnet den Browser mit einem kurzen Code. Prüfen Sie, ob der Code übereinstimmt, und klicken Sie auf „Erlauben“ (ohne Konto legen Sie dort zuerst ein kostenloses an). Der Befehl legt den Zugangsschlüssel nur in `~/.knowmind/config.json` ab, trägt knowmind in jedes KI-Werkzeug ein, das er auf diesem Rechner findet (Claude Code, Mistral Vibe, Cursor, VS Code, Windsurf, Antigravity, Zed, Claude Desktop, Gemini CLI, Codex), führt `knowmind init` aus, prüft die Verbindung und ruft einmal zur Probe ab. Kein Schlüssel zum Kopieren, keiner im Chat oder in Konfigurationsdateien. Widerrufen können Sie ihn jederzeit unter knowmind.de → Cockpit → Zugangsschlüssel. Ausgänge: 0 verbunden, 1 Fehler, 3 noch nicht erlaubt (erneut aufrufen, er wartet auf denselben Code), 4 abgelehnt oder abgelaufen.
+
 ## Einrichtung
 
 1. Kostenloses Konto auf [knowmind.de](https://knowmind.de) anlegen und dort einen Zugangsschlüssel

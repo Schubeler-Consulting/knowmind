@@ -1,5 +1,16 @@
 # Knowmind CLI — Änderungen
 
+## 0.4.16 (2026-12-11)
+
+- Neu: `knowmind verbinden` richtet knowmind in einem Schritt ein, auch durch einen KI-Agenten.
+  Die Anmeldung läuft über einen kurzen Code, den Sie im Browser mit „Erlauben“ bestätigen; der
+  Zugangsschlüssel liegt danach nur in `~/.knowmind/config.json`. Der Befehl trägt knowmind in die
+  erkannten Programme ein (Claude Code, Mistral Vibe, Cursor, VS Code, Windsurf, Antigravity, Zed,
+  Claude Desktop, Gemini CLI, Codex), führt `init` aus, prüft die Verbindung und ruft einmal zur
+  Probe ab. Anleitung für Agenten: https://knowmind.de/agent
+- `knowmind login` ohne `--token` meldet ebenfalls per Code im Browser an.
+- Verbesserungen der Stabilität.
+
 ## 0.4.15 (2026-12-10)
 
 - Verbesserungen der Stabilität.

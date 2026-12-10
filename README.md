@@ -9,6 +9,20 @@
 
 [![npm](https://img.shields.io/npm/v/knowmind)](https://www.npmjs.com/package/knowmind) · [knowmind.de](https://knowmind.de)
 
+## Let your agent set it up
+
+Tell your AI agent (Claude Code, Codex, Gemini CLI, Cursor, Mistral Vibe or any agent with a terminal):
+
+> Set up knowmind by following https://knowmind.de/agent
+
+The agent runs one command:
+
+```
+npx -y knowmind@latest verbinden --ja
+```
+
+It opens your browser with a short code. Check that the code matches and click “Allow” (create a free account there first if you have none). The command stores the access key in `~/.knowmind/config.json` only, adds knowmind to every AI tool it finds on this computer (Claude Code, Mistral Vibe, Cursor, VS Code, Windsurf, Antigravity, Zed, Claude Desktop, Gemini CLI, Codex), runs `knowmind init`, checks the connection and does one test recall. No key to copy, none in the chat or in config files. You can revoke the key at any time under knowmind.de → Dashboard → API tokens. Exit codes: 0 connected, 1 error, 3 not allowed yet (run it again, it keeps waiting for the same code), 4 denied or expired.
+
 ## Connect your AI tool in three steps
 
 1. Create a free account at [knowmind.de](https://knowmind.de) and generate an access token: Dashboard → API tokens.
