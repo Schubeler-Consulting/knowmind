@@ -215,7 +215,7 @@ const tomlString = (s) => JSON.stringify(s);
  * alle fremden Abschnitte bleiben stehen. `env` wird gesetzt, `envFallsFehlt`
  * kommt nur dazu, wo der Schlüssel noch fehlt.
  */
-export function tomlEintragSetzen(text, { command, args, env = {}, envFallsFehlt = {} }) {
+export function tomlEintragSetzen(text, { command, args, env = {}, envFallsFehlt = {}, envEntfernen = [] }) {
   text = text || "";
   if (/^[ \t]*mcp_servers\.knowmind[ \t]*=/m.test(text) ||
       abschnitte(text).some((t) => /^\[[ \t]*mcp_servers[ \t]*\]/.test(t.kopf || "") &&
@@ -234,7 +234,8 @@ export function tomlEintragSetzen(text, { command, args, env = {}, envFallsFehlt
 
   if (!haupt) {
     const envZeilen = Object.entries(alleEnv).map(([k, v]) => zeileFuer(k, tomlString(v))).join("");
-    const block = `[mcp_servers.knowmind]${eol}${befehl}${argumente}${eol}[mcp_servers.knowmind.env]${eol}${envZeilen}`;
+    const envBlock = envZeilen ? `${eol}[mcp_servers.knowmind.env]${eol}${envZeilen}` : "";
+    const block = `[mcp_servers.knowmind]${eol}${befehl}${argumente}${envBlock}`;
     const trenner = !text ? "" : text.endsWith(eol + eol) ? "" : text.endsWith("\n") ? eol : eol + eol;
     return text + trenner + block;
   }
@@ -245,6 +246,13 @@ export function tomlEintragSetzen(text, { command, args, env = {}, envFallsFehlt
 
   if (envTeil) {
     const da = new Set();
+    // Seit 0.4.16 (`verbinden`): Ein Schlüssel in der Datei überdeckte den aus
+    // ~/.knowmind/config.json. `envEntfernen` nimmt solche Zeilen heraus.
+    envTeil.zeilen = envTeil.zeilen.filter((z, n) => {
+      if (n === 0 || !envEntfernen.length) return true;
+      const m = /^[ \t]*([A-Za-z0-9_]+)[ \t]*=/.exec(z);
+      return !(m && envEntfernen.includes(m[1]));
+    });
     envTeil.zeilen = envTeil.zeilen.map((z, n) => {
       if (n === 0) return z;
       const m = /^([ \t]*)([A-Za-z0-9_]+)([ \t]*=[ \t]*)(.*?)(\r?\n)?$/.exec(z);
@@ -283,4 +291,36 @@ export function tomlEintragLesen(text) {
     if (m) env[m[1]] = JSON.parse(m[2]);
   }
   return { command: wert("command"), args: wert("args"), env };
+}
+
+// ── Mistral Vibe (~/.vibe/config.toml, seit 0.4.16) ──────────────────────────
+// Vibe führt Server als Tabellenliste: `[[mcp_servers]]` mit `name = "…"`.
+// Ersetzt wird nur der Block mit name = "knowmind" (bis zur nächsten
+// Kopfzeile); jeder andere Block bleibt Byte für Byte stehen.
+
+const VIBE_KOPF = /^[ \t]*\[\[[ \t]*mcp_servers[ \t]*\]\][ \t]*(?:#.*)?$/;
+
+export function vibeEintragSetzen(text, { command, args, startupTimeoutSec = 60 }) {
+  text = text || "";
+  const eol = text ? zeilenende(text) : "\n";
+  const block =
+    `[[mcp_servers]]${eol}` +
+    `name = "knowmind"${eol}` +
+    `transport = "stdio"${eol}` +
+    `command = ${tomlString(command)}${eol}` +
+    `args = [${args.map(tomlString).join(", ")}]${eol}` +
+    `startup_timeout_sec = ${Number(startupTimeoutSec).toFixed(1)}${eol}`;
+  const teile = abschnitte(text);
+  const eigener = teile.find(
+    (t) => t.kopf && VIBE_KOPF.test(t.kopf) && t.zeilen.some((z) => /^[ \t]*name[ \t]*=[ \t]*["']knowmind["']/.test(z)),
+  );
+  if (eigener) {
+    // Leerzeilen am Ende des alten Blocks bleiben als Abstand zum nächsten stehen.
+    let ende = eigener.zeilen.length;
+    while (ende > 1 && !eigener.zeilen[ende - 1].trim()) ende--;
+    eigener.zeilen = [block, ...eigener.zeilen.slice(ende)];
+    return teile.map((t) => t.zeilen.join("")).join("");
+  }
+  const trenner = !text ? "" : text.endsWith(eol + eol) ? "" : text.endsWith("\n") ? eol : eol + eol;
+  return text + trenner + block;
 }

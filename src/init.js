@@ -308,7 +308,11 @@ function loadCreds() {
   } catch { /* keine/kaputte Config -> ENV/Default */ }
   let apiUrl = process.env.KNOWMIND_API_URL || file.apiUrl || "https://knowmind.de";
   if (apiUrl.endsWith("/")) apiUrl = apiUrl.slice(0, -1);
-  return { apiUrl, token: process.env.KNOWMIND_TOKEN || file.token || null };
+  // Nur ein Wert, der wie ein Zugangsschlüssel aussieht; ein unaufgelöster
+  // Platzhalter aus der Umgebung verdeckt sonst den Schlüssel aus der Datei.
+  const envToken = (process.env.KNOWMIND_TOKEN || "").trim();
+  const platzhalter = !envToken || envToken.startsWith("$") || envToken.startsWith("<") || envToken.includes("{");
+  return { apiUrl, token: (platzhalter ? null : envToken) || file.token || null };
 }
 
 // Antwort von /api/mcp/v1 ist Standard-SSE (data:-Frames) ODER plain JSON.

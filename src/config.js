@@ -104,17 +104,34 @@ export function loadConfig() {
     }
   }
   return {
-    apiUrl: process.env.KNOWMIND_API_URL ?? fileConfig.apiUrl ?? DEFAULT_API,
-    token: process.env.KNOWMIND_TOKEN ?? fileConfig.token ?? null,
+    apiUrl: process.env.KNOWMIND_API_URL || fileConfig.apiUrl || DEFAULT_API,
+    token: envToken() ?? fileConfig.token ?? null,
   };
 }
 
-export function saveConfig(partial) {
-  const merged = { ...loadConfig(), ...partial };
+/**
+ * KNOWMIND_TOKEN aus der Umgebung, aber nur, wenn er wie ein Zugangsschlüssel
+ * aussieht. Seit 0.4.16: Ein Platzhalter wie `${KNOWMIND_TOKEN}` oder
+ * `<Ihr Token>`, den ein Client unaufgelöst durchreicht, verdeckte bis dahin
+ * den gültigen Schlüssel aus der Datei.
+ */
+export function envToken() {
+  const wert = (process.env.KNOWMIND_TOKEN ?? "").trim();
+  return wert.startsWith("kmt_") ? wert : null;
+}
+
+/** Legt ~/.knowmind an, nur für diesen Benutzer lesbar, und gibt den Pfad zurück. */
+export function konfigOrdner() {
   if (!existsSync(CONFIG_DIR)) {
     mkdirSync(CONFIG_DIR, { recursive: true, mode: 0o700 });
     _lockdown(CONFIG_DIR);
   }
+  return CONFIG_DIR;
+}
+
+export function saveConfig(partial) {
+  const merged = { ...loadConfig(), ...partial };
+  konfigOrdner();
   writeFileSync(CONFIG_FILE, JSON.stringify(merged, null, 2), { mode: 0o600 });
   _lockdown(CONFIG_DIR);
   _lockdown(CONFIG_FILE);

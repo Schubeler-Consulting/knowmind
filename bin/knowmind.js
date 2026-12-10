@@ -3,7 +3,8 @@
  * Knowmind CLI Entry-Point.
  *
  * Verfügbare Befehle:
- *   knowmind login [--token kmt_…]   — API-Token speichern
+ *   knowmind verbinden [--ja]        — anmelden, eintragen, prüfen (für Agenten)
+ *   knowmind login [--token kmt_…]   — anmelden (ohne Token per Code im Browser)
  *   knowmind config                  — aktuelle Config anzeigen
  *   knowmind search "Frage" [-k 5]   — Recall
  *   knowmind upload <file> [--title] — Dokument-Ingestion
@@ -29,6 +30,7 @@ import { runInit, runUninstallHook, detectClients } from "../src/init.js";
 import { homedir } from "node:os";
 import { runInstall } from "../src/install.js";
 import { renderLine, renderFull, probe } from "../src/status.js";
+import { runVerbinden, anmelden, AUSGANG, VerbindenFehler } from "../src/verbinden.js";
 
 const args = process.argv.slice(2);
 const cmd = args[0];
@@ -53,8 +55,16 @@ function help() {
 Knowmind ${VERSION} — Das Gedächtnis für Ihre KI
 
 Befehle:
+  knowmind verbinden [--ja] [--global] [--nur-anmelden] [--kein-browser] [--neu] [--api URL]
+                       Alles in einem Schritt, auch für KI-Agenten: anmelden (Code im
+                       Browser bestätigen), knowmind in die erkannten Programme eintragen,
+                       init ausführen, Verbindung prüfen und einmal abrufen.
+                       Der Zugangsschlüssel liegt danach nur in ~/.knowmind/config.json.
+                       Ausgänge: 0 verbunden, 1 Fehler, 3 noch nicht erlaubt (erneut
+                       aufrufen, er wartet weiter), 4 abgelehnt oder abgelaufen.
+                       Anleitung für Agenten: https://knowmind.de/agent
   knowmind login [--token kmt_TOKEN] [--api https://knowmind.de]
-                       Token speichern
+                       Anmelden. Ohne --token per Code im Browser.
   knowmind init [--client claude-code|gemini-cli|cursor|codex|auto] [--token kmt_TOKEN]
                 [--api URL] [--project|--global] [--yes] [--dry-run] [--uninstall-hook]
                        Automatische Gedächtnis-Pflege im KI-Client einrichten
@@ -206,19 +216,26 @@ async function installAbschluss(bericht, flagToken, api, ideKey) {
 }
 
 async function runLogin() {
-  let token = parseFlag("--token", null);
+  const token = parseFlag("--token", null);
   const api = parseFlag("--api", null);
   if (!token) {
-    // Kein Token übergeben -> erst zeigen, wo man ihn herbekommt, dann fragen.
-    printRegisterHint(api);
-    // Interaktiv von stdin lesen
-    process.stdout.write("API-Token (kmt_…): ");
-    const line = await new Promise((resolve) => {
-      input.once("data", (d) => resolve(d.toString().trim()));
-    });
-    token = line;
+    // Seit 0.4.16: ohne --token per Code im Browser, kein Schlüssel zum Kopieren.
+    const apiUrl = (api || process.env.KNOWMIND_API_URL || loadConfig().apiUrl).replace(/\/+$/, "");
+    const a = await anmelden({ apiUrl, keinBrowser: args.includes("--kein-browser"), neu: args.includes("--neu") });
+    if (a.art === "erlaubt") {
+      console.log(`\n✓ Angemeldet. Der Zugang liegt in ${configPath()}.`);
+      return;
+    }
+    if (a.art === "wartet") {
+      console.log(`\nNoch nicht erlaubt. Rufen Sie denselben Befehl erneut auf; er wartet weiter auf den Code ${a.code}.`);
+      process.exitCode = AUSGANG.wartet;
+      return;
+    }
+    console.log(a.art === "abgelehnt" ? `\n✗ ${a.meldung}` : "\n✗ Die Anfrage ist abgelaufen. Rufen Sie den Befehl erneut auf.");
+    process.exitCode = AUSGANG.abgelehnt;
+    return;
   }
-  if (!token || !token.startsWith("kmt_")) {
+  if (!token.startsWith("kmt_")) {
     printRegisterHint(api);
     throw new Error("Token muss mit kmt_ beginnen.");
   }
@@ -415,6 +432,23 @@ async function runInstallCmd() {
 // offenen Handles mehr da sind.
 try {
   switch (cmd) {
+    case "verbinden":
+    case "connect":
+      try {
+        const warten = Number(parseFlag("--warten", NaN));
+        process.exitCode = await runVerbinden({
+          apiUrl: parseFlag("--api", null),
+          global: args.includes("--global"),
+          nurAnmelden: args.includes("--nur-anmelden"),
+          keinBrowser: args.includes("--kein-browser"),
+          neu: args.includes("--neu"),
+          ...(Number.isFinite(warten) && warten > 0 ? { wartenS: warten } : {}),
+        });
+      } catch (e) {
+        console.error(`\n✗ ${e instanceof VerbindenFehler ? e.message : `Fehler: ${e.message}`}`);
+        process.exitCode = AUSGANG.fehler;
+      }
+      break;
     case "login":
       await runLogin();
       break;
