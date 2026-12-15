@@ -1,5 +1,10 @@
 # Knowmind CLI — Änderungen
 
+## 0.4.18 (2026-12-15)
+
+- Die mitgelieferte Werkzeugliste für Umgebungen ohne Netz entspricht wieder dem Server.
+- 0.4.17 erschien nicht auf npm. Ihre Änderungen sind in dieser Fassung enthalten.
+
 ## 0.4.17 (2026-12-15)
 
 - `knowmind install <programm>` ohne `--token` übernimmt den gespeicherten Zugangsschlüssel aus
