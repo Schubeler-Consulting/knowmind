@@ -1,5 +1,11 @@
 # Knowmind CLI — Änderungen
 
+## 0.4.17 (2026-12-15)
+
+- `knowmind install <programm>` ohne `--token` übernimmt den gespeicherten Zugangsschlüssel aus
+  `knowmind login`, `knowmind verbinden` oder `KNOWMIND_TOKEN`. Der Eintrag im Programm enthält dann
+  keinen Schlüssel und keinen Platzhalter. `--token` hat weiter Vorrang.
+
 ## 0.4.16 (2026-12-11)
 
 - Neu: `knowmind verbinden` richtet knowmind in einem Schritt ein, auch durch einen KI-Agenten.
