@@ -244,8 +244,8 @@ CLI-Befehl läuft über die REST-Schnittstelle (`/api/documents`), nicht über M
 
 Sieben Werkzeuge haben am 12. September 2026 neue Namen bekommen, damit jeder
 Name dem Muster `knowmind_<verb>_<objekt>` folgt und sagt, ob er liest oder
-schreibt. Die bisherigen Namen antworten bis zum 31. März 2027 unverändert
-weiter und stehen weiter in der Discovery, als veraltet gekennzeichnet:
+schreibt. Die bisherigen Namen antworten ohne Frist unverändert weiter,
+bestehende Einrichtungen müssen nichts ändern. Die Discovery nennt nur die neuen:
 
 | bisher | ab jetzt |
 | --- | --- |

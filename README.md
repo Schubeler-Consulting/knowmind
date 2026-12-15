@@ -258,8 +258,8 @@ to do by calling a tool.
 
 Seven tools were renamed on 12 September 2026 so that every name follows
 `knowmind_<verb>_<object>` and says whether it reads or writes. The previous
-names keep answering unchanged until 31 March 2027 and still appear in
-discovery, marked as deprecated:
+names keep answering unchanged, without an end date, so existing
+configurations need no change. Discovery lists only the new names:
 
 | until now | from now on |
 | --- | --- |
