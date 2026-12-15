@@ -58,7 +58,7 @@ function parseToolJson(text) {
 
 export async function recall(query, { k = 5, hops = 2 } = {}) {
   const res = await rpc("tools/call", {
-    name: "knowmind_recall",
+    name: "knowmind_recall_memories",
     arguments: { query, k, hops },
   });
   // MCP-Antwort: { content: [{ type: "text", text: "<JSON>" }] }
@@ -68,12 +68,12 @@ export async function recall(query, { k = 5, hops = 2 } = {}) {
 }
 
 export async function stats() {
-  const res = await rpc("tools/call", { name: "knowmind_stats", arguments: {} });
+  const res = await rpc("tools/call", { name: "knowmind_get_stats", arguments: {} });
   return parseToolJson(res.content?.[0]?.text ?? "{}");
 }
 
 export async function health() {
-  const res = await rpc("tools/call", { name: "knowmind_health", arguments: {} });
+  const res = await rpc("tools/call", { name: "knowmind_get_health", arguments: {} });
   return parseToolJson(res.content?.[0]?.text ?? "{}");
 }
 
@@ -167,7 +167,7 @@ export async function listTools() {
 }
 
 /**
- * Prüft einen Token mit einem leichten Aufruf (knowmind_health) gegen den Server.
+ * Prüft einen Token mit einem leichten Aufruf (knowmind_get_health) gegen den Server.
  * Rückgabe { ok: true } oder { ok: false, art: "abgelehnt" | "netz", meldung }.
  * Wirft nie: Die Eintragung (install) ist zu diesem Zeitpunkt schon geschrieben.
  */
@@ -181,7 +181,7 @@ export async function verbindungPruefen({ apiUrl, token, timeoutMs = 10000 }) {
         jsonrpc: "2.0",
         id: rpcId++,
         method: "tools/call",
-        params: { name: "knowmind_health", arguments: {} },
+        params: { name: "knowmind_get_health", arguments: {} },
       }),
       signal: AbortSignal.timeout(timeoutMs),
     });
