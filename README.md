@@ -81,13 +81,13 @@ knowmind is a hosted service; there is no self-hosted community edition. If you 
 | Business | €349/month | larger teams |
 | Enterprise | from €1,000/month | organizations with on-premise requirements |
 
-The free tier includes 2,500 memories, 1 user, and a 30-day access log.
+The free tier costs €0 and includes 2,500 memories and 1 user. Access is logged in every tier and kept for 30 days in the free tier; the log can be viewed in the dashboard from Pro.
 
 How that compares (vendor pricing pages, checked 2026-09-05):
 
 | Product | Free tier | First paid tier | Self-hosting |
 |---|---|---|---|
-| knowmind | 2,500 memories | €15/month | no (Enterprise on-premise option) |
+| knowmind | €0, 2,500 memories | Pro, €15/month | no (Enterprise on-premise option) |
 | Mem0 | 10,000 entries, 1,000 retrievals/month | $19/month | yes (Apache-2.0) |
 | Zep | 10,000 credits/month | $125/month | Graphiti open source; Zep as BYOC |
 | cognee | 1M tokens, 1 workspace | $2.50 per 1M tokens | yes |
