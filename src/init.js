@@ -5,7 +5,7 @@
  * die Kunden-KI knowmind ohne manuelles Hook-Gefrickel pflegt:
  *
  *   - Claude Code: richtet den Recall vor jeder Eingabe für dieses Projekt ein
- *     (UserPromptSubmit -> knowmind_recall; mit --global oder Wahl im Dialog für alle
+ *     (UserPromptSubmit -> knowmind_recall_memories; mit --global oder Wahl im Dialog für alle
  *     Projekte in ~/.claude) und schreibt projektlokal Stop -> Capture-Reminder, der an knowmind_store_memory
  *     erinnert, wenn die Runde Sicherungswürdiges enthielt) und einen
  *     Memory-First-Block in ./CLAUDE.md (idempotent, BEGIN/END-Marker).
@@ -49,7 +49,7 @@ const END_HASH = "# <<< END knowmind <<<";
 
 // ─── Memory-First-Text (Kunden-Variante, gegen die Plattform) ────────
 // Bewusst kurz und client-neutral. Verweist auf die MCP-Tools, die der
-// knowmind-MCP-Server bereitstellt (knowmind_recall / knowmind_store_memory).
+// knowmind-MCP-Server bereitstellt (knowmind_recall_memories / knowmind_store_memory).
 function memoryFirstBlock() {
   return [
     BEGIN,
@@ -59,14 +59,14 @@ function memoryFirstBlock() {
     "Halte dich an die Memory-First-Regel:",
     "",
     "1. **Recall zuerst.** Bevor du eine inhaltliche Frage beantwortest oder eine",
-    "   Aufgabe planst, rufe `knowmind_recall` (oder `knowmind search`) auf und prüfe,",
+    "   Aufgabe planst, rufe `knowmind_recall_memories` (oder `knowmind search`) auf und prüfe,",
     "   ob es bereits relevantes Wissen gibt. Erst danach Dateien lesen/Web suchen.",
     "2. **Wissen sichern.** Wenn eine Runde etwas Sicherungswürdiges hervorbringt —",
     "   eine Entscheidung, eine neue Regel, ein Ergebnis, ein Fakt über Personen/",
     "   Projekte/Systeme — lege es mit `knowmind_store_memory` (Titel + Inhalt) ab,",
     "   bevor du fortfährst. Reine Recherche oder Wegwerf-Tests müssen nicht gesichert werden.",
     "3. **Beziehungen pflegen.** Verknüpfe zusammengehörige Erinnerungen mit",
-    "   `knowmind_link`, damit der Graph nutzbar bleibt.",
+    "   `knowmind_link_entities`, damit der Graph nutzbar bleibt.",
     "",
     "Das Gedächtnis lebt auf der knowmind-Plattform (Server in Deutschland), nicht in",
     "lokalen Dateien. Es ist über Sessions und Clients hinweg dasselbe Gehirn.",
@@ -193,7 +193,7 @@ function autoRecallHookSource() {
 // >>> knowmind auto-recall hook (Claude Code: UserPromptSubmit, Gemini CLI: BeforeAgent)
 // Erzeugt von: knowmind init. Idempotent ersetzbar (trägt diesen Marker).
 //
-// Ruft vor jeder Eingabe knowmind_recall auf und gibt die Treffer als
+// Ruft vor jeder Eingabe knowmind_recall_memories auf und gibt die Treffer als
 // zusätzlichen Kontext aus (stdout). Claude Code nimmt dafür Klartext; Gemini CLI
 // (erkannt an hook_event_name "BeforeAgent") bekommt JSON mit
 // hookSpecificOutput.additionalContext, weil es Klartext nur dem Nutzer zeigt.
@@ -333,7 +333,7 @@ function parseBody(raw) {
   return found;
 }
 
-// knowmind_recall liefert result.content[].text = JSON-String mit hits[].
+// knowmind_recall_memories liefert result.content[].text = JSON-String mit hits[].
 // Lesbar verdichten. Ohne belastbaren Treffer: nichts. Beziehungen aus Kanten,
 // die niemand bestätigt hat, tragen „(ungeprüft)“.
 function formatHits(rpc) {
@@ -375,7 +375,7 @@ async function versuch(url, token, query, ms) {
       },
       body: JSON.stringify({
         jsonrpc: "2.0", id: 1, method: "tools/call",
-        params: { name: "knowmind_recall", arguments: { query, k: K, hops: 2 } },
+        params: { name: "knowmind_recall_memories", arguments: { query, k: K, hops: 2 } },
       }),
       signal: ctrl.signal,
     });
@@ -563,12 +563,12 @@ ${BEGIN}
 Dieses Projekt nutzt **knowmind** (Langzeitgedächtnis & Wissensgraph) als MCP-Server.
 
 1. **Recall zuerst.** Bevor du eine inhaltliche Frage beantwortest oder eine Aufgabe
-   planst, rufe \`knowmind_recall\` auf und prüfe, ob bereits relevantes Wissen vorliegt.
+   planst, rufe \`knowmind_recall_memories\` auf und prüfe, ob bereits relevantes Wissen vorliegt.
    Erst danach Dateien lesen / Web suchen.
 2. **Wissen sichern.** Bringt eine Runde Sicherungswürdiges hervor (Entscheidung, neue
    Regel, Ergebnis, Fakt über Personen/Projekte/Systeme), lege es mit
    \`knowmind_store_memory\` ab, bevor du fortfährst.
-3. **Beziehungen pflegen.** Verknüpfe zusammengehörige Erinnerungen mit \`knowmind_link\`.
+3. **Beziehungen pflegen.** Verknüpfe zusammengehörige Erinnerungen mit \`knowmind_link_entities\`.
 
 Das Gedächtnis lebt auf der knowmind-Plattform (Server in Deutschland), nicht in lokalen
 Dateien — über Sessions und Clients hinweg dasselbe Gehirn.

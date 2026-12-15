@@ -104,9 +104,9 @@ async function server({ entscheidung = "erlaubt", nachAbfragen = 1 } = {}) {
           return json(401, { jsonrpc: "2.0", id: null, error: { code: -32001, message: "Invalid or expired token" } });
         }
         const name = JSON.parse(body).params?.name;
-        const text = name === "knowmind_recall"
+        const text = name === "knowmind_recall_memories"
           ? JSON.stringify({ hits: [{ content: "knowmind ist verbunden", score: 1 }], latency_ms: 3 })
-          : name === "knowmind_stats" ? JSON.stringify({ memories: 3 }) : JSON.stringify({ status: "ok" });
+          : name === "knowmind_get_stats" ? JSON.stringify({ memories: 3 }) : JSON.stringify({ status: "ok" });
         return json(200, { jsonrpc: "2.0", id: 1, result: { content: [{ type: "text", text }] } });
       }
       json(404, { error: "not_found" });

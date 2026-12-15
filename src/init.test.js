@@ -163,7 +163,7 @@ test("runInit cursor schreibt .mdc-Regel", async () => {
   assert.ok(existsSync(mdc));
   const txt = readFileSync(mdc, "utf-8");
   assert.match(txt, /alwaysApply: true/);
-  assert.match(txt, /knowmind_recall/);
+  assert.match(txt, /knowmind_recall_memories/);
   rmSync(dir, { recursive: true, force: true });
   rmSync(home, { recursive: true, force: true });
 });

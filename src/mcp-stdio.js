@@ -8,7 +8,7 @@
  * kennen muss — der CLI-Wrapper verwaltet die Auth.
  *
  * DESIGN: Seit 0.1.18 ist dieser Server ein reiner Proxy. Tool-Definitionen,
- * Namen (knowmind_recall, knowmind_store_memory, ...), Schemas und
+ * Namen (knowmind_recall_memories, knowmind_store_memory, ...), Schemas und
  * Safety-Annotations kommen direkt vom Server (tools/list wird durchgereicht).
  * Dadurch können lokale Definitionen nie mehr vom Server-Stand abweichen —
  * genau diese Abweichung (Punkt- vs. Unterstrich-Namen) hatte 0.1.17 unbrauchbar
@@ -182,7 +182,7 @@ async function probeAuth() {
         jsonrpc: "2.0",
         id: 1,
         method: "tools/call",
-        params: { name: "knowmind_health", arguments: {} },
+        params: { name: "knowmind_get_health", arguments: {} },
       }),
     });
     if (!r.ok) {

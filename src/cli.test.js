@@ -47,7 +47,7 @@ function laufen(args, { heim, env = {} } = {}) {
   });
 }
 
-/** Nachgebauter knowmind-Server: antwortet auf knowmind_health mit `status`. */
+/** Nachgebauter knowmind-Server: antwortet auf knowmind_get_health mit `status`. */
 async function server(status) {
   const anfragen = [];
   const s = createServer((req, res) => {
@@ -90,7 +90,7 @@ test("install mit --token: kein Fehlalarm, Verbindung geprüft, nächster Schrit
     // Genau ein leichter Aufruf mit dem übergebenen Token.
     assert.equal(s.anfragen.length, 1);
     assert.equal(s.anfragen[0].headers.authorization, "Bearer kmt_pruefung");
-    assert.match(s.anfragen[0].body, /knowmind_health/);
+    assert.match(s.anfragen[0].body, /knowmind_get_health/);
     const eintrag = JSON.parse(readFileSync(join(r.heim, ".cursor", "mcp.json"), "utf-8")).mcpServers.knowmind;
     assert.equal(eintrag.env.KNOWMIND_TOKEN, "kmt_pruefung");
   } finally {
