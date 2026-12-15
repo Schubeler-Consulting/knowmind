@@ -145,6 +145,52 @@ test("install ohne --token, aber mit KNOWMIND_TOKEN in der Umgebung: kein Hinwei
   }
 });
 
+// Seit 0.4.17 (Kundenreise Nr. 42): `install gemini` ohne --token schrieb einen
+// Platzhalter, obwohl ein Token gespeichert war, und meldete trotzdem „Verbunden“.
+test("install gemini ohne --token mit gespeicherter Anmeldung: kein Platzhalter, Verbunden mit dem gespeicherten Token", async () => {
+  const s = await server(200);
+  try {
+    const heim = mkdtempSync(join(tmpdir(), "knowmind-cli-"));
+    mkdirSync(join(heim, ".knowmind"), { recursive: true });
+    writeFileSync(join(heim, ".knowmind", "config.json"), JSON.stringify({ token: "kmt_gespeichert" }));
+    const r = await laufen(["install", "gemini", "--api", s.url], { heim });
+    assert.equal(r.code, 0, r.stderr);
+    assert.doesNotMatch(r.stdout, /Platzhalter|Letzter Schritt/);
+    assert.match(r.stdout, /✓ Verbunden mit 127\.0\.0\.1:\d+\. Starten Sie Gemini CLI neu/);
+    assert.doesNotMatch(r.stdout, /Klartext/);
+    assert.equal(s.anfragen[0].headers.authorization, "Bearer kmt_gespeichert");
+    const eintrag = JSON.parse(readFileSync(join(heim, ".gemini", "settings.json"), "utf-8")).mcpServers.knowmind;
+    assert.equal(eintrag.env.KNOWMIND_TOKEN, undefined, "Platzhalter oder Token im Eintrag");
+    assert.equal(eintrag.env.KNOWMIND_API_URL, s.url);
+  } finally {
+    s.schliessen();
+  }
+});
+
+test("install vscode ohne --token mit gespeicherter Anmeldung: kein Eingabefeld für den Token", async () => {
+  const s = await server(200);
+  try {
+    const heim = mkdtempSync(join(tmpdir(), "knowmind-cli-"));
+    mkdirSync(join(heim, ".knowmind"), { recursive: true });
+    writeFileSync(join(heim, ".knowmind", "config.json"), JSON.stringify({ token: "kmt_gespeichert" }));
+    const r = await laufen(["install", "vscode", "--project", "--api", s.url], { heim });
+    assert.equal(r.code, 0, r.stderr);
+    const text = readFileSync(join(heim, ".vscode", "mcp.json"), "utf-8");
+    assert.doesNotMatch(text, /input:knowmind-token|promptString/);
+    assert.match(r.stdout, /✓ Verbunden/);
+  } finally {
+    s.schliessen();
+  }
+});
+
+test("install gemini ohne jeden Token: Platzhalter mit Hinweis, kein „Verbunden“", async () => {
+  const r = await laufen(["install", "gemini"]);
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(r.stdout, /Platzhalter gesetzt/);
+  assert.match(r.stdout, /Letzter Schritt: knowmind braucht noch Ihren API-Token/);
+  assert.doesNotMatch(r.stdout, /Verbunden/);
+});
+
 test("install --project mit --token: ein ruhiger Satz zu .gitignore und Widerruf", async () => {
   const s = await server(200);
   try {

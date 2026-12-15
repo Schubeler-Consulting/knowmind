@@ -15,6 +15,12 @@
 // ein Satz, in welcher Datei der Token im Klartext steht und wo man ihn widerruft;
 // liegt die Datei im Projekt (--project), auch, dass sie in .gitignore gehört.
 //
+// Gespeicherte Anmeldung (seit 0.4.17): Ist ohne --token ein Token vorhanden
+// (`knowmind login`, ~/.knowmind/config.json, oder KNOWMIND_TOKEN), schreibt
+// install weder Platzhalter noch Verweis noch Eingabefeld. Der Eintrag trägt
+// dann keinen Token, und der Server liest ihn selbst wie bei `verbinden`. Ein
+// echter Token, der schon im Eintrag steht, bleibt.
+//
 // Erneuter Aufruf (seit 0.4.4): install ersetzt nur den eigenen Eintrag und
 // lässt jedes andere Byte der Datei stehen (src/konfig-text.js). Ein Token, das
 // der Nutzer schon eingetragen hat, bleibt ohne --token erhalten, ebenso eigene
@@ -25,7 +31,7 @@
 import { copyFileSync, existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import { dirname, join } from "node:path";
-import { jsonEintragSetzen, tomlEintragSetzen } from "./konfig-text.js";
+import { jsonEintragSetzen, tomlEintragLesen, tomlEintragSetzen } from "./konfig-text.js";
 import { starterAblegen, starterOrt } from "./starter.js";
 
 const DEFAULT_API = "https://knowmind.de";
@@ -186,6 +192,17 @@ function findePythonwFuerMcp(plattform = platform()) {
   return kandidaten.find((p) => existsSync(p)) ?? null;
 }
 
+/**
+ * Ein Wert, der ein Token ist, und kein Platzhalter oder Verweis wie
+ * `${env:KNOWMIND_TOKEN}`, `$KNOWMIND_TOKEN` oder `<KNOWMIND_TOKEN …>`
+ * (dieselbe Regel wie envToken in src/config.js).
+ */
+function echterToken(wert) {
+  if (typeof wert !== "string") return false;
+  const w = wert.trim();
+  return Boolean(w) && !w.startsWith("$") && !w.startsWith("<") && !w.includes("{");
+}
+
 /** Argumente, die der Nutzer hinter `mcp` angehängt hat. */
 function eigeneArgumente(alt) {
   const args = Array.isArray(alt?.args) ? alt.args : [];
@@ -201,15 +218,19 @@ function eigeneArgumente(alt) {
 // Schlüssel. Der Server liest ihn dann aus ~/.knowmind/config.json, die nur der
 // Benutzer lesen kann. Ein alter KNOWMIND_TOKEN im Eintrag fliegt heraus, weil
 // er den gespeicherten überdecken würde (loadConfig: Umgebung vor Datei).
-function serverEntry(ide, { apiUrl, apiGegeben, literalToken, umgebung, ohneToken }, alt = null) {
+//
+// `gespeichert` (seit 0.4.17, install ohne --token mit vorhandenem Token):
+// wie `ohneToken`, nur ein echter Token im bisherigen Eintrag bleibt stehen.
+// Platzhalter und Verweise fliegen heraus.
+function serverEntry(ide, { apiUrl, apiGegeben, literalToken, umgebung, ohneToken, gespeichert }, alt = null) {
   // Nur ein lokaler Eintrag (mit command) wird fortgeschrieben. Ein Eintrag
   // anderer Art unter dem Namen knowmind (etwa url für einen Fernzugang) wird
   // ganz ersetzt, sonst entstünde eine Mischung, die kein Client versteht.
   const lokal = alt && typeof alt === "object" && typeof alt.command === "string" ? alt : null;
   const altEnv = lokal && typeof lokal.env === "object" && lokal.env ? lokal.env : {};
   const env = { ...altEnv };
-  if (ohneToken) {
-    delete env.KNOWMIND_TOKEN;
+  if (ohneToken || gespeichert) {
+    if (ohneToken || !echterToken(env.KNOWMIND_TOKEN)) delete env.KNOWMIND_TOKEN;
     if (apiGegeben) env.KNOWMIND_API_URL = apiUrl;
   } else {
     if (literalToken || !("KNOWMIND_TOKEN" in env)) env.KNOWMIND_TOKEN = tokenRef(ide.secret, literalToken);
@@ -217,7 +238,7 @@ function serverEntry(ide, { apiUrl, apiGegeben, literalToken, umgebung, ohneToke
   }
   const { command, args } = startBefehl(umgebung);
   const eintrag = { ...(lokal || {}), command, args: [...args, ...eigeneArgumente(lokal)], env };
-  if (ohneToken && !Object.keys(env).length) delete eintrag.env;
+  if ((ohneToken || gespeichert) && !Object.keys(env).length) delete eintrag.env;
   if (ide.family === "servers") return { type: "stdio", ...eintrag };
   return eintrag;
 }
@@ -225,18 +246,27 @@ function serverEntry(ide, { apiUrl, apiGegeben, literalToken, umgebung, ohneToke
 // Vollständiges Snippet (für --print / GUI-IDEs).
 function snippet(ide, opts) {
   const entry = serverEntry(ide, opts);
-  if (ide.family === "servers") {
+  if (ide.family === "servers" && !opts.ohneToken && !opts.gespeichert) {
     return {
       inputs: [{ type: "promptString", id: "knowmind-token", description: "KNOWMIND_TOKEN", password: true }],
       servers: { knowmind: entry },
     };
   }
+  if (ide.family === "servers") return { servers: { knowmind: entry } };
   return { [ide.family]: { knowmind: entry } };
 }
 
 // ── TOML (Codex CLI) ────────────────────────────────────────────────────────
 // Codex läuft im Terminal und hat eine Konsole: npx direkt, ohne Starter.
 function tomlBlock(opts) {
+  if (opts.ohneToken || opts.gespeichert) {
+    return [
+      "[mcp_servers.knowmind]",
+      `command = "${NPX}"`,
+      `args = [${NPX_ARGS.map((a) => `"${a}"`).join(", ")}]`,
+      ...(opts.apiGegeben ? ["", "[mcp_servers.knowmind.env]", `KNOWMIND_API_URL = "${opts.apiUrl}"`] : []),
+    ].join("\n");
+  }
   const token = tokenRef("literal-only", opts.literalToken);
   return [
     "[mcp_servers.knowmind]",
@@ -250,12 +280,13 @@ function tomlBlock(opts) {
 }
 
 function mergeToml(text, opts) {
-  if (opts.ohneToken) {
+  if (opts.ohneToken || opts.gespeichert) {
+    const bleibt = opts.gespeichert && echterToken(tomlEintragLesen(text)?.env?.KNOWMIND_TOKEN);
     return tomlEintragSetzen(text, {
       command: NPX,
       args: NPX_ARGS,
       env: opts.apiGegeben ? { KNOWMIND_API_URL: opts.apiUrl } : {},
-      envEntfernen: ["KNOWMIND_TOKEN"],
+      envEntfernen: bleibt ? [] : ["KNOWMIND_TOKEN"],
     });
   }
   const token = tokenRef("literal-only", opts.literalToken);
@@ -269,7 +300,7 @@ function mergeToml(text, opts) {
 // Setzt den knowmind-Eintrag in den JSON-Text, ohne den Rest anzufassen.
 function mergeInto(text, ide, opts) {
   const fach = ide.family === "servers" ? "servers" : ide.family;
-  const zusatzListe = ide.family === "servers" && !opts.ohneToken
+  const zusatzListe = ide.family === "servers" && !opts.ohneToken && !opts.gespeichert
     ? {
         fach: "inputs",
         element: { type: "promptString", id: "knowmind-token", description: "KNOWMIND_TOKEN", password: true },
@@ -343,6 +374,14 @@ function meldung(ide, path, { ergebnis, sicherung }) {
 // knowmind“ (gemessen 16.10.2026 mit Claude Code 2.1.301). So steht es auch im
 // Beispiel von `claude mcp add --help`: Name, dann -e, dann `--` und der Befehl.
 function claudeCodeBefehl(opts) {
+  if (opts.ohneToken || opts.gespeichert) {
+    // Ohne Token im Eintrag liest der Server ihn aus ~/.knowmind/config.json.
+    return (
+      `  claude mcp add --scope user --transport stdio knowmind \\\n` +
+      (opts.apiGegeben ? `    --env KNOWMIND_API_URL=${opts.apiUrl} \\\n` : "") +
+      `    -- ${NPX} ${NPX_ARGS.join(" ")}\n`
+    );
+  }
   const tokenArg = opts.literalToken ? opts.literalToken : "$KNOWMIND_TOKEN";
   return (
     `  claude mcp add --scope user --transport stdio knowmind \\\n` +
@@ -370,7 +409,10 @@ export const _internals = { IDES, serverEntry, mergeInto, mergeToml, startBefehl
 // nennen kann. dateien: geschriebene oder bereits aktuelle Einträge; anleitungen:
 // Clients, für die nur ein Befehl oder Abschnitt zum Einfügen ausgegeben wurde.
 export function runInstall(opts) {
-  const { ideKey, project, dryRun, printOnly, apiUrl, literalToken, ohneToken = false } = opts;
+  const { ideKey, project, dryRun, printOnly, apiUrl, literalToken, ohneToken = false, tokenVorhanden = false } = opts;
+  // Ohne --token, aber mit gespeicherter Anmeldung: kein Platzhalter, kein
+  // Verweis, kein Eingabefeld (seit 0.4.17).
+  const gespeichert = !literalToken && !ohneToken && Boolean(tokenVorhanden);
   const bericht = { dateien: [], anleitungen: [] };
 
   if (!ideKey || ideKey === "list") {
@@ -379,7 +421,9 @@ export function runInstall(opts) {
     for (const [key, ide] of Object.entries(IDES)) console.log(`  ${key.padEnd(16)} ${ide.label}`);
     console.log("  all              alle dateibasierten IDEs auf einmal");
     console.log(
-      "\nStandard: globale Config, Token als Verweis auf die Umgebung (kein Klartext). Mit --token steht der Token\n" +
+      "\nStandard: globale Config. Ist ein Token gespeichert (knowmind login), trägt der Eintrag keinen; der Server\n" +
+        "liest ihn aus ~/.knowmind/config.json. Sonst steht ein Verweis auf die Umgebung (kein Klartext), in VS Code\n" +
+        "ein Eingabefeld. Mit --token steht der Token\n" +
         "im Klartext in der Config-Datei. --project schreibt projektlokal.\n" +
         `Der Eintrag startet immer die neueste Fassung: ${NPX} ${NPX_ARGS.join(" ")}`,
     );
@@ -391,7 +435,7 @@ export function runInstall(opts) {
     throw new Error(`Unbekannte IDE: ${ideKey}. \`knowmind install list\` zeigt alle.`);
   }
   const cwd = opts.cwd || process.cwd();
-  const entryOpts = { apiUrl: apiUrl || DEFAULT_API, apiGegeben: Boolean(apiUrl), literalToken, umgebung: opts.umgebung, ohneToken };
+  const entryOpts = { apiUrl: apiUrl || DEFAULT_API, apiGegeben: Boolean(apiUrl), literalToken, umgebung: opts.umgebung, ohneToken, gespeichert };
   let starterBereit = false;
   const starterSicherstellen = () => {
     if (starterBereit || dryRun || !startBefehl(opts.umgebung).starter) return;
@@ -447,7 +491,7 @@ export function runInstall(opts) {
       const ergebnis = schreibenMitSicherung(tomlPath, alterText, neuerText);
       console.log(meldung(ide, tomlPath, ergebnis));
       bericht.dateien.push({ label: ide.label, path: tomlPath, projekt: Boolean(project) });
-      if (!literalToken && !ohneToken && ergebnis.ergebnis === "neu") {
+      if (!literalToken && !ohneToken && !gespeichert && ergebnis.ergebnis === "neu") {
         console.log(`    → Platzhalter gesetzt: KNOWMIND_TOKEN in ${tomlPath} durch Ihren Token ersetzen oder install mit --token aufrufen.`);
       }
       continue;
@@ -486,7 +530,7 @@ export function runInstall(opts) {
     console.log(meldung(ide, path, ergebnis));
     bericht.dateien.push({ label: ide.label, path, projekt: Boolean(project) });
     if (!project) aeltereFassungenNachziehen(ide, entryOpts, false, bericht);
-    if (ergebnis.ergebnis === "unverändert" || literalToken || ohneToken) continue;
+    if (ergebnis.ergebnis === "unverändert" || literalToken || ohneToken || gespeichert) continue;
     if (ide.secret === "env") {
       console.log(`    → Setzen Sie KNOWMIND_TOKEN in Ihrer Umgebung oder rufen Sie install mit --token auf.`);
     } else if (ide.secret === "literal-only" && ergebnis.ergebnis === "neu") {

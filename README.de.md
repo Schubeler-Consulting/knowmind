@@ -211,7 +211,7 @@ env = { KNOWMIND_TOKEN = "kmt_xxx", KNOWMIND_API_URL = "https://knowmind.de" }
 { "type": "http", "url": "https://knowmind.de/api/mcp/v1", "headers": { "Authorization": "Bearer kmt_xxx" } }
 ```
 
-Token kann statt per `env` auch lokal via `knowmind login --token kmt_xxx` (→ `~/.knowmind/config.json`) hinterlegt werden.
+Token kann statt per `env` auch lokal via `knowmind login --token kmt_xxx` (→ `~/.knowmind/config.json`) hinterlegt werden. `knowmind install <ide>` ohne `--token` nimmt dann diesen Schlüssel: Der Eintrag trägt keinen, der Server liest ihn aus der Datei. Ist keiner gespeichert, steht ein Verweis auf `KNOWMIND_TOKEN` im Eintrag, und VS Code fragt beim ersten Start in einem Eingabefeld nach dem Schlüssel.
 
 ## Tools (im MCP-Modus)
 
