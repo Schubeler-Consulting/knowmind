@@ -241,6 +241,61 @@ test("Codex (TOML): npx, fremde Abschnitte byte-gleich, Token bleibt, zweiter La
   assert.equal(readFileSync(datei, "utf-8"), neu);
 });
 
+// Seit 0.4.17: Ohne --token, aber mit gespeicherter Anmeldung (tokenVorhanden)
+// schreibt install weder Platzhalter noch Verweis noch Eingabefeld. Der Server
+// liest den Token aus ~/.knowmind/config.json, wie nach `knowmind verbinden`.
+test("Gespeicherte Anmeldung: Gemini ohne Platzhalter, VS Code ohne Eingabefeld, Claude-Code-Befehl ohne Token", () => {
+  install("gemini", ohnePython(), { tokenVorhanden: true });
+  const gemini = lesenJson(join(heim, ".gemini", "settings.json")).mcpServers.knowmind;
+  assert.equal(gemini.env, undefined, "Eintrag trägt noch env");
+  assert.deepEqual(gemini.args, ["-y", "knowmind@latest", "mcp"]);
+
+  install("vscode", ohnePython(), { tokenVorhanden: true });
+  const vs = lesenJson(_internals.IDES.vscode.globalPath());
+  assert.equal(vs.inputs, undefined, "Eingabefeld angelegt");
+  assert.equal(vs.servers.knowmind.env, undefined);
+  assert.equal(vs.servers.knowmind.type, "stdio");
+
+  const befehl = _internals.claudeCodeBefehl({ gespeichert: true, apiUrl: "https://knowmind.de", apiGegeben: false });
+  assert.doesNotMatch(befehl, /KNOWMIND_TOKEN|--env/);
+  assert.match(befehl, /claude mcp add --scope user --transport stdio knowmind \\\n {4}-- npx -y knowmind@latest mcp/);
+});
+
+test("Gespeicherte Anmeldung: Platzhalter und Verweise fliegen heraus, ein echter Token bleibt", () => {
+  const datei = join(heim, ".gemini", "settings.json");
+  mkdirSync(join(datei, ".."), { recursive: true });
+  const mit = (token) => JSON.stringify({ mcpServers: { knowmind: { command: "npx", args: ["-y", "knowmind@latest", "mcp"], env: { KNOWMIND_TOKEN: token, EIGENES: "x" } } } });
+  writeFileSync(datei, mit("<KNOWMIND_TOKEN — siehe `knowmind login`>"));
+  install("gemini", ohnePython(), { tokenVorhanden: true });
+  assert.deepEqual(lesenJson(datei).mcpServers.knowmind.env, { EIGENES: "x" });
+
+  writeFileSync(datei, mit("${env:KNOWMIND_TOKEN}"));
+  install("gemini", ohnePython(), { tokenVorhanden: true });
+  assert.deepEqual(lesenJson(datei).mcpServers.knowmind.env, { EIGENES: "x" });
+
+  writeFileSync(datei, mit("kmt_eigenes"));
+  install("gemini", ohnePython(), { tokenVorhanden: true });
+  assert.equal(lesenJson(datei).mcpServers.knowmind.env.KNOWMIND_TOKEN, "kmt_eigenes");
+
+  // --token geht vor: dann steht der übergebene Wert im Eintrag.
+  install("gemini", ohnePython(), { tokenVorhanden: true, literalToken: "kmt_neu" });
+  assert.equal(lesenJson(datei).mcpServers.knowmind.env.KNOWMIND_TOKEN, "kmt_neu");
+});
+
+test("Gespeicherte Anmeldung, Codex (TOML): kein Platzhalter, ein echter Token bleibt", () => {
+  const datei = join(heim, ".codex", "config.toml");
+  install("codex", ohnePython(), { tokenVorhanden: true });
+  assert.deepEqual(tomlEintragLesen(readFileSync(datei, "utf-8")).env, {});
+
+  writeFileSync(datei, '[mcp_servers.knowmind]\ncommand = "npx"\nargs = ["-y", "knowmind@latest", "mcp"]\n\n[mcp_servers.knowmind.env]\nKNOWMIND_TOKEN = "<KNOWMIND_TOKEN — siehe `knowmind login`>"\n');
+  install("codex", ohnePython(), { tokenVorhanden: true });
+  assert.equal(tomlEintragLesen(readFileSync(datei, "utf-8")).env.KNOWMIND_TOKEN, undefined);
+
+  writeFileSync(datei, '[mcp_servers.knowmind]\ncommand = "npx"\nargs = ["-y", "knowmind@latest", "mcp"]\n\n[mcp_servers.knowmind.env]\nKNOWMIND_TOKEN = "kmt_eigenes"\n');
+  install("codex", ohnePython(), { tokenVorhanden: true });
+  assert.equal(tomlEintragLesen(readFileSync(datei, "utf-8")).env.KNOWMIND_TOKEN, "kmt_eigenes");
+});
+
 test("Ein Fernzugang unter dem Namen knowmind wird ganz ersetzt, nicht vermischt", () => {
   mkdirSync(join(cursorDatei(), ".."), { recursive: true });
   writeFileSync(cursorDatei(), JSON.stringify({ mcpServers: { knowmind: { url: "https://knowmind.de/api/mcp/v1", headers: { A: "b" } } } }, null, 2));

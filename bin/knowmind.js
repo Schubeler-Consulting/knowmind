@@ -103,7 +103,8 @@ Befehle:
                        (cursor, vscode, windsurf, antigravity, zed, jetbrains, gemini,
                        codex, claude-code, claude-desktop, all). 'install list' zeigt alle.
                        Der Eintrag startet immer die neueste Fassung (npx -y knowmind@latest mcp).
-                       Ohne --token verweist er auf KNOWMIND_TOKEN; mit --token steht der Token
+                       Ohne --token nimmt er die gespeicherte Anmeldung (knowmind login), sonst
+                       verweist er auf KNOWMIND_TOKEN; mit --token steht der Token
                        im Klartext in der Config-Datei.
 
 ENV-Override:
@@ -418,6 +419,10 @@ async function runInstallCmd() {
     printOnly: args.includes("--print"),
     apiUrl,
     literalToken,
+    // Ohne --token mit gespeicherter Anmeldung: Der Eintrag trägt keinen
+    // Platzhalter, der Server liest den Token selbst. Nur dann stimmt das
+    // „Verbunden“ aus installAbschluss auch für den eingetragenen Client.
+    tokenVorhanden: Boolean(loadConfig().token),
   });
   // Nach echter Eintragung (nicht bei list/--print/--dry-run) Verbindung und nächsten Schritt nennen.
   if (ideKey && ideKey !== "list" && !args.includes("--print") && !args.includes("--dry-run")) {
