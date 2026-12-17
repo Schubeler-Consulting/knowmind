@@ -69,7 +69,7 @@ Clients that cannot read the token from the environment get a placeholder to rep
 - **Typed knowledge graph.** Entities and relations use a restricted set of edge types; catch-all relations are rejected at write time.
 - **Operated in the EU, isolated per tenant.** The service runs on Hetzner in Nuremberg, Germany, with tenant isolation, a public data processing agreement, and a subprocessor list at [knowmind.de/legal/avv](https://knowmind.de/legal/avv). Access logs are hash-chained and externally timestamped (RFC 3161).
 
-knowmind is a hosted service; there is no self-hosted community edition. If you need self-hosting, one of the projects below will serve you better. knowmind is built for the people and teams that need an operated memory service with an audit trail in the EU.
+knowmind is a hosted service; there is no self-hosted community edition. If you need self-hosting, one of the projects below will serve you better. knowmind is made for the people and teams that need an operated memory service with an audit trail in the EU.
 
 ## Pricing
 
