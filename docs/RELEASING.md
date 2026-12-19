@@ -40,7 +40,7 @@ Automatismus selbst auf Stand — siehe unten.
    → `knowmind@X.Y.Z` (args + version).
 5. Verifizieren (macht auch der Wächter): `npm view knowmind version` = X.Y.Z ·
    `npx -y knowmind@X.Y.Z mcp` → `serverInfo.version` = X.Y.Z ·
-   `curl "https://registry.modelcontextprotocol.io/v0/servers?search=knowmind"` → X.Y.Z, status active, isLatest.
+   `curl "https://registry.modelcontextprotocol.io/v0/servers?search=knowmind&version=latest"` → X.Y.Z, status active, isLatest.
 
 ## Strukturelle Absicherung (Drift-Schutz)
 

@@ -58,7 +58,9 @@ if (!fassung) {
 
 let antwort;
 try {
-  const r = await fetch(`${VERZEICHNIS}?search=knowmind`, {
+  // Nach der Fassung gefiltert: Ungefiltert kommen 30 Einträge je Seite, und
+  // eine Fassung auf Seite 2 galt als fehlend (19.12.2026).
+  const r = await fetch(`${VERZEICHNIS}?search=knowmind&version=${encodeURIComponent(fassung)}`, {
     signal: AbortSignal.timeout(20_000),
   });
   if (!r.ok) {

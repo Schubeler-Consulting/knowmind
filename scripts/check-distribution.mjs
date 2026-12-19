@@ -13,7 +13,10 @@
 import { readFileSync } from "node:fs";
 
 const PKG = "knowmind";
-const REGISTRY = "https://registry.modelcontextprotocol.io/v0/servers?search=knowmind";
+// `version=latest`: Die Suche liefert 30 Einträge je Seite, nach Fassung als
+// Text sortiert. Seit 0.4.20 (19.12.2026) steht die neueste Fassung hinter
+// „0.4.2“ auf Seite 2, und der Wächter meldete sie als fehlend.
+const REGISTRY = "https://registry.modelcontextprotocol.io/v0/servers?search=knowmind&version=latest";
 
 const root = new URL("../", import.meta.url);
 const pkg = JSON.parse(readFileSync(new URL("package.json", root), "utf8"));
