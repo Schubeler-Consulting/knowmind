@@ -8,7 +8,7 @@
 **Every new AI session starts from zero.** knowmind stores knowledge once and recalls it in every AI tool you connect.
 
 - **One memory for all AI tools:** store in Claude Code, recall in Codex, Cursor or any other MCP client that runs a local (stdio) server.
-- **Setup in one command:** `npx -y knowmind@latest verbinden --ja` confirms a short code in your browser; no access key to copy.
+- **Setup in one command:** `npx -y knowmind@latest connect --yes` confirms a short code in your browser; no access key to copy.
 - **Recall before every prompt:** `knowmind init` sets this up in Claude Code and Codex.
 - **Typed knowledge graph:** a fixed set of edge types; catch-all relations are rejected at write time.
 - **Bitemporal history with provenance:** corrections never overwrite, and every fact keeps its source and confidence.
@@ -27,7 +27,7 @@ Tell your AI agent (Claude Code, Codex, Gemini CLI, Cursor, Mistral Vibe or any 
 The agent runs one command:
 
 ```
-npx -y knowmind@latest verbinden --ja
+npx -y knowmind@latest connect --yes
 ```
 
 It opens your browser with a short code. Check that the code matches and click “Allow” (create a free account there first if you have none). The command stores the access key in `~/.knowmind/config.json` only, adds knowmind to every AI tool it finds on this computer (Claude Code, Mistral Vibe, Cursor, VS Code, Windsurf, Antigravity, Zed, Claude Desktop, Gemini CLI, Codex), runs `knowmind init`, checks the connection and does one test recall. No key to copy, none in the chat or in config files. You can revoke the key at any time under knowmind.de → Dashboard → API tokens. Exit codes: 0 connected, 1 error, 3 not allowed yet (run it again, it keeps waiting for the same code), 4 denied or expired.

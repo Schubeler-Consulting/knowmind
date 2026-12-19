@@ -1,5 +1,12 @@
 # Knowmind CLI — Änderungen
 
+## 0.4.21 (2026-12-19)
+
+- `knowmind connect` spricht Englisch, `knowmind verbinden` bleibt deutsch. Englische Schalter
+  gelten neben den deutschen: `--login-only`, `--no-browser`, `--new`, `--wait`; `--yes` und `--ja` werden
+  beide angenommen. `--lang de|en` oder `KNOWMIND_LANG` legen die Sprache bei beiden Befehlen fest.
+  Die Ausgabe von `knowmind init` mitten im Lauf bleibt deutsch.
+
 ## 0.4.20 (2026-12-19)
 
 - Die README nennt oben das Problem, die Funktionen und zeigt den Ablauf: in Claude Code ablegen, in Codex abrufen.

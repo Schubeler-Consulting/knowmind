@@ -14,7 +14,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileS
 import { tmpdir, platform } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { browserOeffnen, terminalStart } from "./verbinden.js";
+import { browserOeffnen, terminalStart, spracheWaehlen } from "./verbinden.js";
 import { vibeEintragSetzen } from "./konfig-text.js";
 
 const CLI = fileURLToPath(new URL("../bin/knowmind.js", import.meta.url));
@@ -49,7 +49,7 @@ function laufen(args, { heim, env = {} } = {}) {
     PATH: `${bin}${delimiter}${process.env.PATH}`,
     ...env,
   };
-  for (const k of ["KNOWMIND_TOKEN", "KNOWMIND_API_URL", "VIBE_HOME", "CLAUDE_CONFIG_DIR", "BROWSER"]) {
+  for (const k of ["KNOWMIND_TOKEN", "KNOWMIND_API_URL", "KNOWMIND_LANG", "VIBE_HOME", "CLAUDE_CONFIG_DIR", "BROWSER"]) {
     if (!(k in env)) delete umgebung[k];
   }
   return new Promise((resolve) => {
@@ -226,6 +226,135 @@ test("verbinden: Server ohne Geräteanmeldung ergibt Ausgang 1 mit Hinweis auf l
   const r = await laufen(["verbinden", "--ja", "--kein-browser", "--api", s.url]);
   assert.equal(r.code, 1);
   assert.match(r.stderr, /nicht erreichbar/);
+});
+
+// ── connect: englische Ausgabe und englische Schalter (seit 0.4.21) ─────────
+
+/** Deutsche Wendungen aus verbinden.js, die in der englischen Ausgabe nicht vorkommen dürfen. */
+const DEUTSCH = /knowmind verbinden|Anmeldung bei|Angemeldet|Bereits angemeldet|Eintragen:|eingetragen in|Verbunden mit|Probeabruf|Starten Sie|Widerrufen|Noch nicht erlaubt|abgelehnt|abgelaufen|Fehler:|nicht erreichbar/;
+
+/** Ausgabe ohne den Block von `knowmind init`, der deutsch bleibt. */
+function ohneInit(text) {
+  return text.replace(/knowmind init [\s\S]*?(?=\n✓ Connected to )/, "");
+}
+
+test("connect: ein Lauf auf Englisch meldet an, trägt ein, prüft und ruft ab", async () => {
+  const s = await server();
+  try {
+    const heim = mkdtempSync(join(tmpdir(), "knowmind-verbinden-"));
+    mkdirSync(join(heim, ".cursor"), { recursive: true });
+    mkdirSync(join(heim, ".vibe"), { recursive: true });
+    writeFileSync(join(heim, ".vibe", "config.toml"), 'active_model = "devstral"\n');
+    const r = await laufen(["connect", "--yes", "--no-browser", "--api", s.url], { heim });
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /^knowmind connect \d+\.\d+\.\d+/);
+    assert.match(r.stdout, /Sign-in to 127\.0\.0\.1:\d+/);
+    assert.match(r.stdout, /Code: {2}BCDF-GHJK/);
+    assert.match(r.stdout, /Open the link, check that it shows the same code, then click "Allow"\./);
+    assert.match(r.stdout, /✓ Signed in to workspace "Prüfbereich"\. The access key is stored in ~\/\.knowmind\/config\.json\./);
+    assert.match(r.stdout, /Adding knowmind:/);
+    assert.match(r.stdout, /✓ Claude Code: added \(all projects\)/);
+    assert.match(r.stdout, /✓ Mistral Vibe: added/);
+    assert.match(r.stdout, /✓ Cursor: knowmind added to /);
+    assert.match(r.stdout, /✓ Connected to 127\.0\.0\.1:\d+\. Test recall: works, found a hit\./);
+    assert.match(r.stdout, /Restart Claude Code, Mistral Vibe and Cursor; knowmind is then available there as a tool\./);
+    assert.match(r.stdout, /You can revoke the access at any time at http:\/\/127\.0\.0\.1:\d+\/dashboard\/tokens\./);
+    assert.doesNotMatch(ohneInit(r.stdout) + r.stderr, DEUTSCH);
+    assert.ok(!(r.stdout + r.stderr).includes(SCHLUESSEL), "Schlüssel in der Ausgabe");
+    assert.equal(JSON.parse(readFileSync(join(heim, ".knowmind", "config.json"), "utf-8")).token, SCHLUESSEL);
+  } finally {
+    s.schliessen();
+  }
+});
+
+test("connect: --login-only, --wait und --no-browser; Ausgang 3 sagt „not allowed yet“", async () => {
+  const s = await server({ entscheidung: "nie" });
+  try {
+    const erst = await laufen(["connect", "--yes", "--no-browser", "--login-only", "--wait", "2", "--api", s.url]);
+    assert.equal(erst.code, 3, erst.stdout + erst.stderr);
+    assert.match(erst.stdout, /Access is not allowed yet\. Run the same command again; it keeps waiting for code BCDF-GHJK\./);
+    assert.doesNotMatch(erst.stdout, DEUTSCH);
+
+    s.zustand.entscheidung = "erlaubt";
+    s.zustand.nachAbfragen = 0;
+    const dann = await laufen(["connect", "--yes", "--no-browser", "--login-only", "--api", s.url], { heim: erst.heim });
+    assert.equal(dann.code, 0, dann.stdout + dann.stderr);
+    assert.match(dann.stdout, /The sign-in from before is still waiting for your approval\./);
+    assert.match(dann.stdout, /✓ Connected to /);
+    assert.equal(s.zustand.starts, 1, "kein zweiter Code");
+    assert.doesNotMatch(dann.stdout, /Adding knowmind:/);
+    assert.doesNotMatch(dann.stdout, DEUTSCH);
+  } finally {
+    s.schliessen();
+  }
+});
+
+for (const [entscheidung, text] of [["abgelehnt", /✗ The request was denied\./], ["abgelaufen", /✗ The request has expired\. Run the command again to get a new code\./]]) {
+  test(`connect: ${entscheidung} ergibt Ausgang 4 mit englischem Text`, async () => {
+    const s = await server({ entscheidung, nachAbfragen: 0 });
+    try {
+      const r = await laufen(["connect", "--yes", "--no-browser", "--api", s.url]);
+      assert.equal(r.code, 4, r.stdout + r.stderr);
+      assert.match(r.stdout, text);
+      assert.doesNotMatch(r.stdout, DEUTSCH);
+    } finally {
+      s.schliessen();
+    }
+  });
+}
+
+test("connect: --new holt trotz gültigem Zugang einen neuen Code", async () => {
+  const s = await server({ nachAbfragen: 0 });
+  try {
+    const heim = mkdtempSync(join(tmpdir(), "knowmind-verbinden-"));
+    mkdirSync(join(heim, ".knowmind"), { recursive: true });
+    writeFileSync(join(heim, ".knowmind", "config.json"), JSON.stringify({ token: SCHLUESSEL }));
+    const r = await laufen(["connect", "--yes", "--login-only", "--new", "--no-browser", "--api", s.url], { heim });
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.equal(s.zustand.starts, 1);
+    assert.match(r.stdout, /Sign-in to /);
+    assert.doesNotMatch(r.stdout, /Already signed in/);
+  } finally {
+    s.schliessen();
+  }
+});
+
+test("connect: nicht erreichbarer Server ergibt Ausgang 1 auf Englisch", async () => {
+  const s = await server();
+  s.schliessen();
+  const r = await laufen(["connect", "--yes", "--no-browser", "--api", s.url]);
+  assert.equal(r.code, 1);
+  assert.match(r.stderr, /✗ 127\.0\.0\.1:\d+ is not reachable \(/);
+  assert.doesNotMatch(r.stderr, DEUTSCH);
+});
+
+test("Sprache: --lang und KNOWMIND_LANG gehen dem Befehlswort vor", async () => {
+  const s = await server();
+  try {
+    const heim = mkdtempSync(join(tmpdir(), "knowmind-verbinden-"));
+    mkdirSync(join(heim, ".knowmind"), { recursive: true });
+    writeFileSync(join(heim, ".knowmind", "config.json"), JSON.stringify({ token: SCHLUESSEL }));
+    const en = await laufen(["verbinden", "--ja", "--nur-anmelden", "--lang", "en", "--api", s.url], { heim });
+    assert.equal(en.code, 0, en.stdout + en.stderr);
+    assert.match(en.stdout, /✓ Already signed in to /);
+    const de = await laufen(["connect", "--yes", "--login-only", "--api", s.url], { heim, env: { KNOWMIND_LANG: "de" } });
+    assert.equal(de.code, 0, de.stdout + de.stderr);
+    assert.match(de.stdout, /✓ Bereits angemeldet bei /);
+    assert.match(de.stdout, /✓ Verbunden mit /);
+  } finally {
+    s.schliessen();
+  }
+});
+
+test("spracheWaehlen: --lang vor KNOWMIND_LANG vor Befehlswort", () => {
+  assert.equal(spracheWaehlen("connect", null, undefined), "en");
+  assert.equal(spracheWaehlen("verbinden", null, undefined), "de");
+  assert.equal(spracheWaehlen("connect", null, "de_DE.UTF-8"), "de");
+  assert.equal(spracheWaehlen("verbinden", null, "en-US"), "en");
+  assert.equal(spracheWaehlen("verbinden", "en", "de"), "en");
+  assert.equal(spracheWaehlen("connect", "DE", "en"), "de");
+  assert.equal(spracheWaehlen("connect", "fr", "xx"), "en");
+  assert.equal(spracheWaehlen("verbinden", "", ""), "de");
 });
 
 test("browserOeffnen öffnet nur Adressen des eigenen Servers ohne Shell-Zeichen", () => {

@@ -339,7 +339,7 @@ function schreibenMitSicherung(path, alt, neu) {
  * wie überall: nur der eigene Eintrag ändert sich, vorher liegt eine Sicherung
  * daneben.
  */
-function aeltereFassungenNachziehen(ide, entryOpts, dryRun, bericht) {
+function aeltereFassungenNachziehen(ide, entryOpts, dryRun, bericht, sprache = "de") {
   for (const fassung of ide.aeltereFassungen ?? []) {
     const datei = fassung.pfad();
     if (!existsSync(datei)) continue;
@@ -348,7 +348,7 @@ function aeltereFassungenNachziehen(ide, entryOpts, dryRun, bericht) {
     try {
       neuerText = mergeInto(alterText, ide, entryOpts);
     } catch (fehler) {
-      console.error(`! ${fassung.label}: ${datei} ist nicht lesbar (${fehler.message}) — übersprungen, nicht überschrieben.`);
+      console.error(nichtLesbar(fassung.label, datei, fehler.message, sprache));
       continue;
     }
     if (dryRun) {
@@ -357,16 +357,31 @@ function aeltereFassungenNachziehen(ide, entryOpts, dryRun, bericht) {
       console.log("");
       continue;
     }
-    console.log(meldung({ label: fassung.label }, datei, schreibenMitSicherung(datei, alterText, neuerText)));
+    console.log(meldung({ label: fassung.label }, datei, schreibenMitSicherung(datei, alterText, neuerText), sprache));
     bericht.dateien.push({ label: ide.label, path: datei, projekt: false });
   }
 }
 
-function meldung(ide, path, { ergebnis, sicherung }) {
+// Englisch nur für die Zeilen, die `knowmind connect` beim Eintragen ausgibt
+// (seit 0.4.21); `knowmind install` selbst bleibt deutsch.
+function meldung(ide, path, { ergebnis, sicherung }, sprache = "de") {
+  if (sprache === "en") {
+    if (ergebnis === "unverändert") return `✓ ${ide.label}: entry in ${path} is up to date, nothing written`;
+    if (ergebnis === "neu") return `✓ ${ide.label}: knowmind added to ${path}`;
+    return `✓ ${ide.label}: knowmind entry in ${path} updated (backup: ${sicherung})`;
+  }
   if (ergebnis === "unverändert") return `✓ ${ide.label}: Eintrag in ${path} ist aktuell, nichts geschrieben`;
   if (ergebnis === "neu") return `✓ ${ide.label}: knowmind eingetragen in ${path}`;
   return `✓ ${ide.label}: knowmind-Eintrag in ${path} aktualisiert (Sicherung: ${sicherung})`;
 }
+
+function nichtLesbar(label, pfad, grund, sprache = "de") {
+  return sprache === "en"
+    ? `! ${label}: ${pfad} is not readable (${grund}); skipped, not overwritten.`
+    : `! ${label}: ${pfad} ist nicht lesbar (${grund}) — übersprungen, nicht überschrieben.`;
+}
+
+const STARTER_EN = { angelegt: "created", aufgefrischt: "refreshed" };
 
 // Der Name steht vor den --env-Angaben. `-e, --env <env...>` nimmt beliebig
 // viele Werte; stand der Name dahinter (bis 0.4.4), las Claude Code ihn als
@@ -409,7 +424,7 @@ export const _internals = { IDES, serverEntry, mergeInto, mergeToml, startBefehl
 // nennen kann. dateien: geschriebene oder bereits aktuelle Einträge; anleitungen:
 // Clients, für die nur ein Befehl oder Abschnitt zum Einfügen ausgegeben wurde.
 export function runInstall(opts) {
-  const { ideKey, project, dryRun, printOnly, apiUrl, literalToken, ohneToken = false, tokenVorhanden = false } = opts;
+  const { ideKey, project, dryRun, printOnly, apiUrl, literalToken, ohneToken = false, tokenVorhanden = false, sprache = "de" } = opts;
   // Ohne --token, aber mit gespeicherter Anmeldung: kein Platzhalter, kein
   // Verweis, kein Eingabefeld (seit 0.4.17).
   const gespeichert = !literalToken && !ohneToken && Boolean(tokenVorhanden);
@@ -440,7 +455,11 @@ export function runInstall(opts) {
   const starterSicherstellen = () => {
     if (starterBereit || dryRun || !startBefehl(opts.umgebung).starter) return;
     const ergebnis = starterAblegen({ ziel: starterOrt(opts.umgebung?.heim) });
-    if (ergebnis !== "aktuell") console.log(`✓ Starter ${ergebnis}: ${starterOrt(opts.umgebung?.heim)}`);
+    if (ergebnis !== "aktuell") {
+      console.log(sprache === "en"
+        ? `✓ Launcher ${STARTER_EN[ergebnis] ?? ergebnis}: ${starterOrt(opts.umgebung?.heim)}`
+        : `✓ Starter ${ergebnis}: ${starterOrt(opts.umgebung?.heim)}`);
+    }
     starterBereit = true;
   };
 
@@ -480,7 +499,9 @@ export function runInstall(opts) {
       try {
         neuerText = mergeToml(alterText ?? "", entryOpts);
       } catch (fehler) {
-        console.error(`! ${ide.label}: ${tomlPath} — ${fehler.message}. Übersprungen, nichts geschrieben.`);
+        console.error(sprache === "en"
+          ? `! ${ide.label}: ${tomlPath} — ${fehler.message}. Skipped, nothing written.`
+          : `! ${ide.label}: ${tomlPath} — ${fehler.message}. Übersprungen, nichts geschrieben.`);
         continue;
       }
       if (dryRun) {
@@ -489,7 +510,7 @@ export function runInstall(opts) {
         continue;
       }
       const ergebnis = schreibenMitSicherung(tomlPath, alterText, neuerText);
-      console.log(meldung(ide, tomlPath, ergebnis));
+      console.log(meldung(ide, tomlPath, ergebnis, sprache));
       bericht.dateien.push({ label: ide.label, path: tomlPath, projekt: Boolean(project) });
       if (!literalToken && !ohneToken && !gespeichert && ergebnis.ergebnis === "neu") {
         console.log(`    → Platzhalter gesetzt: KNOWMIND_TOKEN in ${tomlPath} durch Ihren Token ersetzen oder install mit --token aufrufen.`);
@@ -513,7 +534,7 @@ export function runInstall(opts) {
     try {
       neuerText = mergeInto(alterText ?? "", ide, entryOpts);
     } catch (fehler) {
-      console.error(`! ${ide.label}: ${path} ist nicht lesbar (${fehler.message}) — übersprungen, nicht überschrieben.`);
+      console.error(nichtLesbar(ide.label, path, fehler.message, sprache));
       continue;
     }
 
@@ -527,9 +548,9 @@ export function runInstall(opts) {
 
     starterSicherstellen();
     const ergebnis = schreibenMitSicherung(path, alterText, neuerText);
-    console.log(meldung(ide, path, ergebnis));
+    console.log(meldung(ide, path, ergebnis, sprache));
     bericht.dateien.push({ label: ide.label, path, projekt: Boolean(project) });
-    if (!project) aeltereFassungenNachziehen(ide, entryOpts, false, bericht);
+    if (!project) aeltereFassungenNachziehen(ide, entryOpts, false, bericht, sprache);
     if (ergebnis.ergebnis === "unverändert" || literalToken || ohneToken || gespeichert) continue;
     if (ide.secret === "env") {
       console.log(`    → Setzen Sie KNOWMIND_TOKEN in Ihrer Umgebung oder rufen Sie install mit --token auf.`);
