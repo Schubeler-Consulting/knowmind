@@ -3,7 +3,16 @@
 
 <!-- mcp-name: io.github.Schubeler-Consulting/knowmind -->
 
-**Persistent memory for your AI tools.** Store something once, and it is available in Claude Code, Cursor, and any other MCP client that runs a local (stdio) server — as a typed knowledge graph with provenance, confidence, and a bitemporal history for every fact. Hosted in Germany (Hetzner, Nuremberg data center); the CLI and MCP server in this repository are Apache-2.0.
+![Claude Code stores a fact in knowmind; Codex recalls it in a new session](https://raw.githubusercontent.com/Schubeler-Consulting/knowmind/master/docs/assets/knowmind-demo.gif)
+
+**Every new AI session starts from zero.** knowmind stores knowledge once and recalls it in every AI tool you connect.
+
+- **One memory for all AI tools:** store in Claude Code, recall in Codex, Cursor or any other MCP client that runs a local (stdio) server.
+- **Setup in one command:** `npx -y knowmind@latest verbinden --ja` confirms a short code in your browser; no access key to copy.
+- **Recall before every prompt:** `knowmind init` sets this up in Claude Code and Codex.
+- **Typed knowledge graph:** a fixed set of edge types; catch-all relations are rejected at write time.
+- **Bitemporal history with provenance:** corrections never overwrite, and every fact keeps its source and confidence.
+- **Hosted in Germany:** Hetzner, Nuremberg data center, tenant isolation. The CLI and MCP server in this repository are Apache-2.0.
 
 **The free tier is permanently free and requires no payment details.** The API, CLI, and MCP server are included in every tier.
 
