@@ -1,9 +1,15 @@
 # knowmind
 
-**Ihr KI-Assistent kennt Ihr Unternehmen nicht.** Er beginnt jedes Gespräch bei null, und Sie
-erklären ihm zum wiederholten Mal dieselben Zusammenhänge. knowmind ist das Gedächtnis darunter:
-Was Sie einmal ablegen, steht in Claude, ChatGPT, Cursor und Ihren eigenen Anwendungen zur
-Verfügung. Betrieben in Deutschland, im Rechenzentrum Nürnberg.
+![Claude Code legt einen Fakt in knowmind ab, Codex ruft ihn in einer neuen Sitzung ab](https://raw.githubusercontent.com/Schubeler-Consulting/knowmind/master/docs/assets/knowmind-demo.gif)
+
+**Jede neue KI-Sitzung beginnt bei null.** Mit knowmind legen Sie Wissen einmal ab und rufen es in jedem angebundenen KI-Werkzeug wieder ab.
+
+- **Ein Gedächtnis für alle KI-Werkzeuge:** in Claude Code ablegen, in Codex, Cursor oder jedem anderen MCP-Client mit lokalem (stdio) Server abrufen.
+- **Einrichtung mit einem Befehl:** `npx -y knowmind@latest verbinden --ja` bestätigt einen kurzen Code im Browser; kein Zugangsschlüssel zum Kopieren.
+- **Abruf vor jeder Eingabe:** `knowmind init` richtet ihn in Claude Code und Codex ein.
+- **Typisierter Wissensgraph:** feste Kantenarten; Sammelbeziehungen werden beim Schreiben abgewiesen.
+- **Bitemporale Historie mit Herkunft:** Korrekturen überschreiben nie, und jeder Fakt behält Quelle und Konfidenz.
+- **Betrieb in Deutschland:** Hetzner, Rechenzentrum Nürnberg, Mandantentrennung.
 
 **Der Privat-Tarif kostet dauerhaft nichts und verlangt keine Zahlungsdaten.** Schnittstelle,
 Kommandozeile und MCP-Server sind in jedem Tarif enthalten, auch dort.

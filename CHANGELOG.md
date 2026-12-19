@@ -1,5 +1,9 @@
 # Knowmind CLI — Änderungen
 
+## 0.4.20 (2026-12-19)
+
+- Die README nennt oben das Problem, die Funktionen und zeigt den Ablauf: in Claude Code ablegen, in Codex abrufen.
+
 ## 0.4.19 (2026-12-15)
 
 - Die Anweisung für Agenten, die `knowmind init` in CLAUDE.md und AGENTS.md schreibt, nennt die Werkzeuge mit ihren aktuellen Namen (`knowmind_recall_memories`, `knowmind_link_entities`). Die CLI ruft selbst ebenfalls die aktuellen Namen auf; die alten antworten weiter.
