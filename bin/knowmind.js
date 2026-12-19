@@ -4,6 +4,7 @@
  *
  * Verfügbare Befehle:
  *   knowmind verbinden [--ja]        — anmelden, eintragen, prüfen (für Agenten)
+ *   knowmind connect [--yes]         — dasselbe mit englischer Ausgabe
  *   knowmind login [--token kmt_…]   — anmelden (ohne Token per Code im Browser)
  *   knowmind config                  — aktuelle Config anzeigen
  *   knowmind search "Frage" [-k 5]   — Recall
@@ -30,7 +31,7 @@ import { runInit, runUninstallHook, detectClients } from "../src/init.js";
 import { homedir } from "node:os";
 import { runInstall } from "../src/install.js";
 import { renderLine, renderFull, probe } from "../src/status.js";
-import { runVerbinden, anmelden, AUSGANG, VerbindenFehler } from "../src/verbinden.js";
+import { runVerbinden, anmelden, AUSGANG, VerbindenFehler, spracheWaehlen, texte } from "../src/verbinden.js";
 
 const args = process.argv.slice(2);
 const cmd = args[0];
@@ -63,6 +64,10 @@ Befehle:
                        Ausgänge: 0 verbunden, 1 Fehler, 3 noch nicht erlaubt (erneut
                        aufrufen, er wartet weiter), 4 abgelehnt oder abgelaufen.
                        Anleitung für Agenten: https://knowmind.de/agent
+  knowmind connect [--yes] [--global] [--login-only] [--no-browser] [--new] [--api URL]
+                       Dasselbe mit englischen Schaltern und englischer Ausgabe.
+                       --lang de|en oder KNOWMIND_LANG legen die Sprache bei beiden
+                       Befehlen fest.
   knowmind login [--token kmt_TOKEN] [--api https://knowmind.de]
                        Anmelden. Ohne --token per Code im Browser.
   knowmind init [--client claude-code|gemini-cli|cursor|codex|auto] [--token kmt_TOKEN]
@@ -111,6 +116,7 @@ ENV-Override:
   KNOWMIND_API_URL     z. B. https://knowmind.de
   KNOWMIND_TOKEN       Bearer-Token (überschreibt Config-File)
   KNOWMIND_MCP_PROFIL  lokal oder standard, wie --profil bei knowmind mcp
+  KNOWMIND_LANG        de oder en, Sprache von verbinden und connect
 `);
 }
 
@@ -438,22 +444,30 @@ async function runInstallCmd() {
 try {
   switch (cmd) {
     case "verbinden":
-    case "connect":
+    case "connect": {
+      // Seit 0.4.21: `connect` spricht Englisch, `verbinden` Deutsch; --lang und
+      // KNOWMIND_LANG legen die Sprache fest. Englische und deutsche Schalter
+      // gelten bei beiden Befehlen. --yes, --ja und -y ändern nichts, der Befehl
+      // fragt nie nach.
+      const sprache = spracheWaehlen(cmd, parseFlag("--lang", null));
+      const schalter = (...namen) => namen.some((n) => args.includes(n));
       try {
-        const warten = Number(parseFlag("--warten", NaN));
+        const warten = Number(parseFlag("--wait", parseFlag("--warten", NaN)));
         process.exitCode = await runVerbinden({
+          sprache,
           apiUrl: parseFlag("--api", null),
-          global: args.includes("--global"),
-          nurAnmelden: args.includes("--nur-anmelden"),
-          keinBrowser: args.includes("--kein-browser"),
-          neu: args.includes("--neu"),
+          global: schalter("--global"),
+          nurAnmelden: schalter("--login-only", "--nur-anmelden"),
+          keinBrowser: schalter("--no-browser", "--kein-browser"),
+          neu: schalter("--new", "--neu"),
           ...(Number.isFinite(warten) && warten > 0 ? { wartenS: warten } : {}),
         });
       } catch (e) {
-        console.error(`\n✗ ${e instanceof VerbindenFehler ? e.message : `Fehler: ${e.message}`}`);
+        console.error(`\n✗ ${e instanceof VerbindenFehler ? e.message : `${texte(sprache).fehler}: ${e.message}`}`);
         process.exitCode = AUSGANG.fehler;
       }
       break;
+    }
     case "login":
       await runLogin();
       break;
