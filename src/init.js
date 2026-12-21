@@ -65,7 +65,10 @@ function memoryFirstBlock() {
     "   eine Entscheidung, eine neue Regel, ein Ergebnis, ein Fakt über Personen/",
     "   Projekte/Systeme — lege es mit `knowmind_store_memory` (Titel + Inhalt) ab,",
     "   bevor du fortfährst. Reine Recherche oder Wegwerf-Tests müssen nicht gesichert werden.",
-    "3. **Beziehungen pflegen.** Verknüpfe zusammengehörige Erinnerungen mit",
+    "3. **Ereigniszeit mitgeben.** Ist etwas früher passiert oder gültig geworden als jetzt",
+    "   (eine Entscheidung gestern, ein Wechsel am 18. Dezember), gib den Zeitpunkt als",
+    "   `valid_from` mit, in ISO 8601 mit Zeitzone. Den Zeitpunkt des Eintrags hält knowmind selbst fest.",
+    "4. **Beziehungen pflegen.** Verknüpfe zusammengehörige Erinnerungen mit",
     "   `knowmind_link_entities`, damit der Graph nutzbar bleibt.",
     "",
     "Das Gedächtnis lebt auf der knowmind-Plattform (Server in Deutschland), nicht in",
@@ -101,6 +104,8 @@ function agentsBlock() {
     "- Halte Entscheidungen und Ergebnisse, die über diese Sitzung hinaus gelten, mit",
     "  `knowmind_store_memory` fest. Zwischenstände und Wegwerfversuche gehören nicht",
     "  hinein.",
+    "- Ist etwas früher passiert oder gültig geworden, als du es festhältst, gib den",
+    "  Zeitpunkt als `valid_from` mit, in ISO 8601 mit Zeitzone.",
     END,
   ].join("\n");
 }
@@ -568,7 +573,9 @@ Dieses Projekt nutzt **knowmind** (Langzeitgedächtnis & Wissensgraph) als MCP-S
 2. **Wissen sichern.** Bringt eine Runde Sicherungswürdiges hervor (Entscheidung, neue
    Regel, Ergebnis, Fakt über Personen/Projekte/Systeme), lege es mit
    \`knowmind_store_memory\` ab, bevor du fortfährst.
-3. **Beziehungen pflegen.** Verknüpfe zusammengehörige Erinnerungen mit \`knowmind_link_entities\`.
+3. **Ereigniszeit mitgeben.** Ist etwas früher passiert oder gültig geworden als jetzt, gib den
+   Zeitpunkt als \`valid_from\` mit, in ISO 8601 mit Zeitzone.
+4. **Beziehungen pflegen.** Verknüpfe zusammengehörige Erinnerungen mit \`knowmind_link_entities\`.
 
 Das Gedächtnis lebt auf der knowmind-Plattform (Server in Deutschland), nicht in lokalen
 Dateien — über Sessions und Clients hinweg dasselbe Gehirn.

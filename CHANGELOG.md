@@ -1,5 +1,12 @@
 # Knowmind CLI — Änderungen
 
+## 0.4.24 (2026-12-21)
+
+- `knowmind init` schreibt in die Regelblöcke für Claude Code, AGENTS.md und Cursor, dass ein früheres
+  Ereignis seinen Zeitpunkt als `valid_from` mitbekommt.
+- Die mitgelieferte Werkzeugliste steht auf dem Stand des Servers vom 21.12.2026 (Beschreibungen von
+  `valid_from`).
+
 ## 0.4.23 (2026-12-21)
 
 - Die mitgelieferte Werkzeugliste steht auf dem Stand des Servers vom 21.12.2026: `knowmind_store_memory`,
