@@ -103,7 +103,7 @@
         "idempotentHint": false,
         "openWorldHint": false
       },
-      "description": "Store durable insights the moment they arise - decisions, preferences, facts, results, appointments. Persists one memory entry in the tenant corpus (Postgres + vector index + graph node), afterwards findable via knowmind_recall_memories and knowmind_list_recent. Always creates a new entry; an earlier entry with the same title stays valid, because titles do not identify entries here (to supersede, use knowmind_update_fact, or knowmind_upload_document, which replaces by title); identical or almost identical content (similarity of 95 % or more) is not stored again: the response then carries stored=false and duplicate_of with the id of the existing entry. Otherwise it returns the new memory id and stored=true. Use for a single short fact; for long or multi-fact text use knowmind_upload_document. GIVE THE EDGES ALONG: whatever the text says about people, organisations, projects, hosts or technologies belongs into `relations` in THIS call - name the counterpart, the server creates its node and the edge, no second call needed. A memory without edges is a note; with edges it becomes a graph that answers questions nobody wrote down. Use knowmind_link_entities separately only to connect two entries that already exist. If what you record happened at another time, pass valid_from; otherwise now applies. ENTRIES ARE NEVER HARD-DELETED, they are superseded: correct a fact with knowmind_update_fact, remove an edge with knowmind_unlink_entities. Both keep the history auditable, which is the point of this store - what was true when, and when that changed. Requires write scope.",
+      "description": "Store durable insights the moment they arise - decisions, preferences, facts, results, appointments. Persists one memory entry in the tenant corpus (Postgres + vector index + graph node), afterwards findable via knowmind_recall_memories and knowmind_list_recent. Always creates a new entry; an earlier entry with the same title stays valid, because titles do not identify entries here (to supersede, use knowmind_update_fact, or knowmind_upload_document, which replaces by title); identical or almost identical content (similarity of 95 % or more) is not stored again: the response then carries stored=false and duplicate_of with the id of the existing entry. Otherwise it returns the new memory id and stored=true. Use for a single short fact; for long or multi-fact text use knowmind_upload_document. GIVE THE EDGES ALONG: whatever the text says about people, organisations, projects, hosts or technologies belongs into `relations` in THIS call - name the counterpart, the server creates its node and the edge, no second call needed. A memory without edges is a note; with edges it becomes a graph that answers questions nobody wrote down. Use knowmind_link_entities separately only to connect two entries that already exist. EVENT TIME: if the fact became true before now (a decision yesterday, a meeting on 18 December), pass valid_from with that time; knowmind records the time of writing separately. Without valid_from the entry counts from now, unless the text names exactly one past date: then knowmind takes that date and returns it as valid_from with valid_from_source 'text'. ENTRIES ARE NEVER HARD-DELETED, they are superseded: correct a fact with knowmind_update_fact, remove an edge with knowmind_unlink_entities. Both keep the history auditable, which is the point of this store - what was true when, and when that changed. Requires write scope.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -139,7 +139,7 @@
           },
           "valid_from": {
             "type": "string",
-            "description": "ISO-8601 time with time zone at which the fact became true, if not now (e.g. a decision taken yesterday). Defaults to now. Example: '2026-12-21T22:47:00+01:00'."
+            "description": "When the fact became true, if before now: ISO 8601 with time zone, e.g. a decision taken yesterday at 10:00 -> '2026-12-20T10:00:00+01:00'. Resolve relative dates ('yesterday', 'last Friday') to an absolute time; a date without a time means 00:00 local time. Omit it only if the fact became true just now. The time of writing is recorded separately."
           },
           "domain": {
             "type": "string",
@@ -193,7 +193,7 @@
         "idempotentHint": false,
         "openWorldHint": false
       },
-      "description": "Ingest a longer text as one document into the tenant corpus: chunk splitting, embeddings, vector chunks and graph nodes. Upsert-by-title (server default): if a valid document with the same title exists in the same domain, the new version supersedes it; the old version stays retrievable via knowmind_recall_at_time, and the superseded ids come back in replaced_document_ids. If the same text already exists in another valid document of the same domain, no new document is created and the response carries stored=false and duplicate_of with the id of the existing document. Use for long-form or multi-fact content (a report, a page, a doc); for a single short fact use knowmind_store_memory. Returns the document id and the number of chunks written. If what you record happened at another time, pass valid_from; otherwise now applies. AFTER INGESTING: extract the facts the text states about people, organisations, projects, products, technologies and hosts, and create the corresponding edges via knowmind_link_entities. Requires write scope.",
+      "description": "Ingest a longer text as one document into the tenant corpus: chunk splitting, embeddings, vector chunks and graph nodes. Upsert-by-title (server default): if a valid document with the same title exists in the same domain, the new version supersedes it; the old version stays retrievable via knowmind_recall_at_time, and the superseded ids come back in replaced_document_ids. If the same text already exists in another valid document of the same domain, no new document is created and the response carries stored=false and duplicate_of with the id of the existing document. Use for long-form or multi-fact content (a report, a page, a doc); for a single short fact use knowmind_store_memory. Returns the document id and the number of chunks written. EVENT TIME: if this version applies from an earlier time than now (published at 22:47, uploaded at 22:49; minutes of a meeting last week), pass valid_from with that time; knowmind records the time of writing separately. Without valid_from the version counts from now, unless the text names exactly one past date: then knowmind takes that date and returns it as valid_from with valid_from_source 'text'. AFTER INGESTING: extract the facts the text states about people, organisations, projects, products, technologies and hosts, and create the corresponding edges via knowmind_link_entities. Requires write scope.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -215,7 +215,7 @@
           },
           "valid_from": {
             "type": "string",
-            "description": "ISO-8601 time with time zone from which this version applies, if not now (published at 22:47, uploaded at 22:49). A superseded version stays valid until then. Defaults to now. Example: '2026-12-21T22:47:00+01:00'."
+            "description": "From when this version applies, if before now: ISO 8601 with time zone, e.g. '2026-12-20T22:47:00+01:00' (published at 22:47, uploaded at 22:49). A superseded version stays valid until then. Resolve relative dates to an absolute time; a date without a time means 00:00 local time. Omit it only if this version applies from now. The time of writing is recorded separately."
           },
           "relations": {
             "type": "array",
@@ -265,7 +265,7 @@
         "idempotentHint": false,
         "openWorldHint": false
       },
-      "description": "Supersede a known fact without losing history: the existing memory ends, a new memory is created and linked via SUPERSEDES. The change takes effect at valid_from - pass it when the change happened at another time than now, otherwise now applies; knowmind records either way that it learned of the change now. Use this instead of knowmind_store_memory when a fact CHANGES (address moved, contract renewed) - old statements are marked outdated, not deleted, so the timeline stays auditable and queryable via knowmind_recall_at_time. Returns the new memory id. Requires write scope.",
+      "description": "Supersede a known fact without losing history: the existing memory ends, a new memory is created and linked via SUPERSEDES. The change takes effect at valid_from - pass it if the change happened before now (moved on 1 December, decided yesterday); knowmind records either way that it learned of the change now. Without valid_from the change counts from now, unless the new content names exactly one past date: then knowmind takes that date and returns it as valid_from with valid_from_source 'text'. Use this instead of knowmind_store_memory when a fact CHANGES (address moved, contract renewed) - old statements are marked outdated, not deleted, so the timeline stays auditable and queryable via knowmind_recall_at_time. Returns the new memory id. Requires write scope.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -287,7 +287,7 @@
           },
           "valid_from": {
             "type": "string",
-            "description": "ISO-8601 time with time zone at which the change happened: the old fact is valid until then, the new one from then on. Must not lie before the start of the old fact. Defaults to now. Example: '2026-12-21T22:47:00+01:00'."
+            "description": "When the change happened, if before now: ISO 8601 with time zone, e.g. '2026-12-18T10:00:00+01:00'. The old fact is valid until then, the new one from then on. Resolve relative dates to an absolute time; a date without a time means 00:00 local time. Must not lie before the start of the old fact. Omit it only if the change happened just now. The time of writing is recorded separately."
           }
         },
         "required": [
