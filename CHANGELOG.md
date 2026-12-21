@@ -1,5 +1,11 @@
 # Knowmind CLI — Änderungen
 
+## 0.4.23 (2026-12-21)
+
+- Die mitgelieferte Werkzeugliste steht auf dem Stand des Servers vom 21.12.2026: `knowmind_store_memory`,
+  `knowmind_update_fact` und `knowmind_upload_document` nehmen `valid_from` an, `knowmind_recall_at_time` fragt
+  wahlweise nach Gültigkeit oder Wissensstand.
+
 ## 0.4.22 (2026-12-21)
 
 - `knowmind sync` übernimmt `valid_from:` aus dem Frontmatter als Ereigniszeit: Die neue Fassung gilt ab dann,

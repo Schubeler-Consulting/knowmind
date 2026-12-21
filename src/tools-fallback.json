@@ -1,6 +1,6 @@
 {
   "_hinweis": "Rückfall für tools/list, wenn die Discovery nicht erreichbar ist. Erzeugt aus https://knowmind.de/api/mcp/v1. Abgleich: npm run tools:abgleich",
-  "stand": "2026-12-15",
+  "stand": "2026-12-21",
   "quelle": "https://knowmind.de/api/mcp/v1",
   "protocolVersion": "2025-06-18",
   "tools": [
@@ -103,7 +103,7 @@
         "idempotentHint": false,
         "openWorldHint": false
       },
-      "description": "Store durable insights the moment they arise - decisions, preferences, facts, results, appointments. Persists one memory entry in the tenant corpus (Postgres + vector index + graph node), afterwards findable via knowmind_recall_memories and knowmind_list_recent. Always creates a new entry; an earlier entry with the same title stays valid, because titles do not identify entries here (to supersede, use knowmind_update_fact, or knowmind_upload_document, which replaces by title); sha-identical content is detected as idempotent (unchanged). Returns the new memory id. Use for a single short fact; for long or multi-fact text use knowmind_upload_document. GIVE THE EDGES ALONG: whatever the text says about people, organisations, projects, hosts or technologies belongs into `relations` in THIS call - name the counterpart, the server creates its node and the edge, no second call needed. A memory without edges is a note; with edges it becomes a graph that answers questions nobody wrote down. Use knowmind_link_entities separately only to connect two entries that already exist. ENTRIES ARE NEVER HARD-DELETED, they are superseded: correct a fact with knowmind_update_fact, remove an edge with knowmind_unlink_entities. Both keep the history auditable, which is the point of this store - what was true when, and when that changed. Requires write scope.",
+      "description": "Store durable insights the moment they arise - decisions, preferences, facts, results, appointments. Persists one memory entry in the tenant corpus (Postgres + vector index + graph node), afterwards findable via knowmind_recall_memories and knowmind_list_recent. Always creates a new entry; an earlier entry with the same title stays valid, because titles do not identify entries here (to supersede, use knowmind_update_fact, or knowmind_upload_document, which replaces by title); identical or almost identical content (similarity of 95 % or more) is not stored again: the response then carries stored=false and duplicate_of with the id of the existing entry. Otherwise it returns the new memory id and stored=true. Use for a single short fact; for long or multi-fact text use knowmind_upload_document. GIVE THE EDGES ALONG: whatever the text says about people, organisations, projects, hosts or technologies belongs into `relations` in THIS call - name the counterpart, the server creates its node and the edge, no second call needed. A memory without edges is a note; with edges it becomes a graph that answers questions nobody wrote down. Use knowmind_link_entities separately only to connect two entries that already exist. If what you record happened at another time, pass valid_from; otherwise now applies. ENTRIES ARE NEVER HARD-DELETED, they are superseded: correct a fact with knowmind_update_fact, remove an edge with knowmind_unlink_entities. Both keep the history auditable, which is the point of this store - what was true when, and when that changed. Requires write scope.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -136,6 +136,10 @@
           "source": {
             "type": "string",
             "description": "Where this came from - URL, file path, or a short note. Free text, stored for provenance."
+          },
+          "valid_from": {
+            "type": "string",
+            "description": "ISO-8601 time with time zone at which the fact became true, if not now (e.g. a decision taken yesterday). Defaults to now. Example: '2026-12-21T22:47:00+01:00'."
           },
           "domain": {
             "type": "string",
@@ -189,7 +193,7 @@
         "idempotentHint": false,
         "openWorldHint": false
       },
-      "description": "Ingest a longer text as one document into the tenant corpus: chunk splitting, embeddings, vector chunks and graph nodes. Upsert-by-title (server default): if a valid document with the same title exists in the same domain, the new version supersedes it; the old version stays retrievable via knowmind_recall_at_time, and the superseded ids come back in replaced_document_ids. If the same text already exists in another valid document of the same domain, no new document is created and the response carries deduplicated. Use for long-form or multi-fact content (a report, a page, a doc); for a single short fact use knowmind_store_memory. Returns the document id and the number of chunks written. AFTER INGESTING: extract the facts the text states about people, organisations, projects, products, technologies and hosts, and create the corresponding edges via knowmind_link_entities. Requires write scope.",
+      "description": "Ingest a longer text as one document into the tenant corpus: chunk splitting, embeddings, vector chunks and graph nodes. Upsert-by-title (server default): if a valid document with the same title exists in the same domain, the new version supersedes it; the old version stays retrievable via knowmind_recall_at_time, and the superseded ids come back in replaced_document_ids. If the same text already exists in another valid document of the same domain, no new document is created and the response carries stored=false and duplicate_of with the id of the existing document. Use for long-form or multi-fact content (a report, a page, a doc); for a single short fact use knowmind_store_memory. Returns the document id and the number of chunks written. If what you record happened at another time, pass valid_from; otherwise now applies. AFTER INGESTING: extract the facts the text states about people, organisations, projects, products, technologies and hosts, and create the corresponding edges via knowmind_link_entities. Requires write scope.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -208,6 +212,10 @@
           "replace": {
             "type": "boolean",
             "description": "Default on knowmind.de: true, supersede the valid document with the same title in the same domain. false: store as a new document next to it."
+          },
+          "valid_from": {
+            "type": "string",
+            "description": "ISO-8601 time with time zone from which this version applies, if not now (published at 22:47, uploaded at 22:49). A superseded version stays valid until then. Defaults to now. Example: '2026-12-21T22:47:00+01:00'."
           },
           "relations": {
             "type": "array",
@@ -257,7 +265,7 @@
         "idempotentHint": false,
         "openWorldHint": false
       },
-      "description": "Supersede a known fact without losing history: the existing memory gets valid_to=now, a new memory with valid_from=now is created and linked via SUPERSEDES. Use this instead of knowmind_store_memory when a fact CHANGES (address moved, contract renewed) - old statements are marked outdated, not deleted, so the timeline stays auditable and queryable via knowmind_recall_at_time. Returns the new memory id. Requires write scope.",
+      "description": "Supersede a known fact without losing history: the existing memory ends, a new memory is created and linked via SUPERSEDES. The change takes effect at valid_from - pass it when the change happened at another time than now, otherwise now applies; knowmind records either way that it learned of the change now. Use this instead of knowmind_store_memory when a fact CHANGES (address moved, contract renewed) - old statements are marked outdated, not deleted, so the timeline stays auditable and queryable via knowmind_recall_at_time. Returns the new memory id. Requires write scope.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -276,6 +284,10 @@
           "update_reason": {
             "type": "string",
             "description": "Why it changed (e.g. 'address changed', 'contract renewed'); stored on the SUPERSEDES edge."
+          },
+          "valid_from": {
+            "type": "string",
+            "description": "ISO-8601 time with time zone at which the change happened: the old fact is valid until then, the new one from then on. Must not lie before the start of the old fact. Defaults to now. Example: '2026-12-21T22:47:00+01:00'."
           }
         },
         "required": [
@@ -325,7 +337,7 @@
         "idempotentHint": true,
         "openWorldHint": false
       },
-      "description": "Time-travel recall: return only memories that were valid at a given instant (valid_from <= as_of <= valid_to, or still open). Answers 'what did the agent know on March 14?'. Use instead of knowmind_recall_memories when the point in time matters; otherwise use knowmind_recall_memories for the current truth. Passages from pages in Open Knowledge Format carry metadata.review_flags (stale, unverified, superseded, drifted); stale and superseded are judged against as_of. When kein_belastbarer_treffer is true, the corpus as of as_of most likely holds no answer; it is judged on the hits visible at as_of. Unless they clearly answer the question, say so. Read scope suffices.",
+      "description": "Time-travel recall at a given instant, on one of two axes. axis 'valid' (default): what was true at as_of (valid_from <= as_of < valid_to, or still open) - 'what was the state on March 14?'. axis 'recorded': what knowmind had recorded at as_of, whenever it became true - 'what would the agent have answered on March 14?'. The two differ when something was recorded later than it happened. Use instead of knowmind_recall_memories when the point in time matters; otherwise use knowmind_recall_memories for the current truth. Passages from pages in Open Knowledge Format carry metadata.review_flags (stale, unverified, superseded, drifted); stale and superseded are judged against as_of. When kein_belastbarer_treffer is true, the corpus as of as_of most likely holds no answer; it is judged on the hits visible at as_of. Unless they clearly answer the question, say so. Read scope suffices.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -336,6 +348,15 @@
           "as_of": {
             "type": "string",
             "description": "ISO-8601 timestamp to evaluate validity at; defaults to now. Example: '2026-03-14T00:00:00Z'."
+          },
+          "axis": {
+            "type": "string",
+            "enum": [
+              "valid",
+              "recorded"
+            ],
+            "default": "valid",
+            "description": "'valid' (default): what was true at as_of. 'recorded': what knowmind had recorded at as_of."
           },
           "k": {
             "type": "integer",
