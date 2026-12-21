@@ -121,6 +121,10 @@ npx -y knowmind --version
 instead, install the optional library next to knowmind: `npm install -g knowmind @huggingface/transformers`
 (about 140 MB, plus the model on first use).
 
+If a file records something that happened before it was written, put the time in its frontmatter:
+`valid_from: 2026-12-20T22:47:00+01:00`. `sync` sends it along, and the new version counts as valid from then.
+A value that is not later than the file's last sync is ignored, so a stale entry does no harm.
+
 ### Knowledge in Open Knowledge Format
 
 `knowmind sync` reads folders in the Open Knowledge Format (OKF 0.1 and 0.2),

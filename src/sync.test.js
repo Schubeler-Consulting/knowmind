@@ -1,7 +1,7 @@
 // Umbenannte Datei bleibt dasselbe Dokument (B3, 10.10.2026).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { frontmatterName, quellpfad, vorgaengerFinden } from "./sync.js";
+import { ereigniszeit, frontmatterName, quellpfad, vorgaengerFinden } from "./sync.js";
 
 const manifest = {
   files: {
@@ -41,4 +41,22 @@ test("zwei Ordner mit gleicher Datei bekommen verschiedene Quellpfade", () => {
   assert.notEqual(quellpfad(a, "README.md"), quellpfad(b, "README.md"));
   assert.equal(quellpfad(a, "README.md"), quellpfad(a, "README.md"), "Kennung bleibt je Manifest gleich");
   assert.ok(quellpfad(a, "x/README.md").endsWith("/x/README.md"));
+});
+
+test("ereigniszeit: valid_from aus dem Frontmatter, in UTC", () => {
+  const jetzt = new Date("2026-12-20T21:50:00Z");
+  const datei = "---\nname: project_sc_newsfeed_ki_doku\nvalid_from: 2026-12-20T22:47:00+01:00\n---\nText";
+  assert.equal(ereigniszeit(datei, "2026-12-20T19:00:00.000Z", jetzt), "2026-12-20T21:47:00.000Z");
+  assert.equal(ereigniszeit(datei, undefined, jetzt), "2026-12-20T21:47:00.000Z");
+  assert.equal(ereigniszeit('---\r\nvalid_from: "2026-12-20T21:47:00Z"\r\n---\r\n', null, jetzt), "2026-12-20T21:47:00.000Z");
+});
+
+test("ereigniszeit: stehengebliebener, zukünftiger oder unlesbarer Wert geht nicht hinaus", () => {
+  const jetzt = new Date("2026-12-27T10:00:00Z");
+  const datei = "---\nvalid_from: 2026-12-20T22:47:00+01:00\n---\nText";
+  // Nach dem Abgleich von KW 51 geändert, ohne valid_from anzupassen:
+  assert.equal(ereigniszeit(datei, "2026-12-20T21:49:31.000Z", jetzt), null);
+  assert.equal(ereigniszeit("---\nvalid_from: 2027-01-01T00:00:00Z\n---\n", null, jetzt), null);
+  assert.equal(ereigniszeit("---\nvalid_from: gestern\n---\n", null, jetzt), null);
+  assert.equal(ereigniszeit("Kein Frontmatter\nvalid_from: 2026-12-20T21:47:00Z", null, jetzt), null);
 });

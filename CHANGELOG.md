@@ -1,5 +1,10 @@
 # Knowmind CLI — Änderungen
 
+## 0.4.22 (2026-12-21)
+
+- `knowmind sync` übernimmt `valid_from:` aus dem Frontmatter als Ereigniszeit: Die neue Fassung gilt ab dann,
+  abgeglichen wird weiter jetzt. Ein Wert, der nicht nach dem letzten Abgleich der Datei liegt, geht nicht hinaus.
+
 ## 0.4.21 (2026-12-19)
 
 - `knowmind connect` spricht Englisch, `knowmind verbinden` bleibt deutsch. Englische Schalter
