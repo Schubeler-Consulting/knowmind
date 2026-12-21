@@ -76,6 +76,35 @@ export function frontmatterName(content) {
 }
 
 /**
+ * Ereigniszeit einer Datei aus `valid_from:` im Frontmatter (21.12.2026):
+ * ab wann das gilt, was die Datei festhält, wenn es vor dem Schreiben
+ * geschah. Anlass: Der Wochenüberblick KW 51 ging um 22:47 Uhr online, die
+ * Datei wurde um 22:49 Uhr abgeglichen, und knowmind sagte für 22:48 Uhr
+ * „Entwurf“. Mit der Ereigniszeit gilt die neue Fassung ab 22:47 Uhr, die
+ * Eintragszeit bleibt der Abgleich.
+ *
+ * Gesendet wird sie nur, wenn sie sich lesen lässt, nicht in der Zukunft
+ * liegt und nach dem letzten Abgleich der Datei liegt. Das letzte schützt
+ * vor einem stehengebliebenen Wert: Eine Standseite wird oft geändert, und
+ * wer `valid_from` beim nächsten Mal nicht anpasst, meint die alte Zeit
+ * nicht ein zweites Mal.
+ */
+export function ereigniszeit(content, letzterAbgleich, jetzt = new Date()) {
+  const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(content);
+  if (!m) return null;
+  const z = /^valid_from:\s*(.+?)\s*$/m.exec(m[1]);
+  if (!z) return null;
+  const zeit = new Date(z[1].replace(/^["']|["']$/g, ""));
+  if (Number.isNaN(zeit.getTime())) return null;
+  if (zeit.getTime() > jetzt.getTime() + 60_000) return null;
+  if (letzterAbgleich) {
+    const zuletzt = new Date(letzterAbgleich);
+    if (!Number.isNaN(zuletzt.getTime()) && zeit.getTime() <= zuletzt.getTime()) return null;
+  }
+  return zeit.toISOString();
+}
+
+/**
  * Vorgänger einer Datei, deren Pfad das Manifest nicht kennt: ein Eintrag,
  * dessen Datei es nicht mehr gibt und der dieselbe Sache ist — gleicher
  * Frontmatter-Name oder, ohne Namen, gleicher Inhalt. So bleibt eine
@@ -246,6 +275,7 @@ export async function syncDirectory(dir, options = {}) {
       const result = await uploadDocument(title, content, {
         replaceDocumentId: known?.documentId ?? undefined,
         sourcePath: quellpfad(manifest, rel),
+        validFrom: ereigniszeit(content, known?.lastSync) ?? undefined,
         ...(seite?.angaben ? { metadata: seite.angaben } : {}),
       });
       uploaded += 1;

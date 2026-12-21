@@ -77,6 +77,10 @@ knowmind --version
 Rechner rechnen will, installiert die optionale Bibliothek neben knowmind:
 `npm install -g knowmind @huggingface/transformers` (rund 140 MB, dazu beim ersten Lauf das Modell).
 
+Hält eine Datei etwas fest, das vor dem Schreiben geschah, steht die Zeit im Frontmatter:
+`valid_from: 2026-12-20T22:47:00+01:00`. `sync` schickt sie mit, die neue Fassung gilt ab dann. Ein Wert,
+der nicht nach dem letzten Abgleich der Datei liegt, wird übergangen, ein stehengebliebener Eintrag schadet also nicht.
+
 Die Statusline (`knowmind status --line`) zeigt knowmind als grüne Lampe direkt in Ihrem
 KI-Werkzeug: ruhig grün, wenn erreichbar, grünes Flackern wie eine Festplatten-LED, während
 knowmind arbeitet, rot bei Ausfall. `knowmind init --client claude-code` bindet sie

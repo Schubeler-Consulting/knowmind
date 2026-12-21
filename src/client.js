@@ -142,6 +142,9 @@ export async function uploadDocument(title, content, opts = {}) {
   // Herkunft und Prüfstand einer OKF-Seite (okf.js): stehen danach an jedem
   // Abschnitt, auch wenn der Server die Abschnitte selbst bildet.
   if (opts.metadata) body.metadata = opts.metadata;
+  // Ereigniszeit aus dem Frontmatter (sync.js, `ereigniszeit`): Die neue
+  // Fassung gilt ab dann, die Vorgängerin endet dort. Ohne sie gilt jetzt.
+  if (opts.validFrom) body.validFrom = opts.validFrom;
 
   const r = await fetch(`${apiUrl}/api/documents`, {
     method: "POST",
